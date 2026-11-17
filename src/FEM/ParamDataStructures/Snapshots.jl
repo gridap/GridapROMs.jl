@@ -214,6 +214,15 @@ function Snapshots(
 end
 
 function Snapshots(
+  data::BlockParamArray,
+  i::PermuteBlockDofMap,
+  r::AbstractRealisation
+  )
+
+  Snapshots(permute_blocks(i,data),i.indices,r)
+end
+
+function Snapshots(
   data::AbstractParamArray,
   i::AbstractArray{<:AbstractDofMap},
   r::AbstractRealisation

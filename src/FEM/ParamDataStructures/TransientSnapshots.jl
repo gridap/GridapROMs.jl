@@ -170,6 +170,20 @@ function Snapshots(
 end
 
 function Snapshots(
+  data::BlockParamArray,
+  data0::Tuple{Vararg{BlockParamArray}},
+  i::PermuteBlockDofMap,
+  r::AbstractRealisation
+  )
+
+  Snapshots(
+    permute_blocks(i,data),
+    map(d0 -> permute_blocks(i,d0),data0),
+    i.indices,r
+  )
+end
+
+function Snapshots(
   data::AbstractParamArray,
   data0::Tuple{Vararg{AbstractParamArray}},
   i::AbstractArray{<:AbstractDofMap},

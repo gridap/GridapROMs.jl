@@ -60,7 +60,7 @@ import StatsBase: sample
 import Gridap.Fields: BroadcastOpFieldArray,BroadcastingFieldOpMap,LinearCombinationField,LinearCombinationMap,AffineMap,ConstantMap
 import Gridap.ReferenceFEs: LagrangianDofBasis
 import Gridap.TensorValues: ⊗, ⊙
-import GridapROMs.DofMaps: get_dof_map,recast,flatten
+import GridapROMs.DofMaps: get_dof_map,recast
 import SparseArrays.getcolptr
 
 export UniformSampling
@@ -162,6 +162,7 @@ export select_snapshots
 export select_all_data
 export select_param_data
 export num_space_dofs
+export flatten
 include("Snapshots.jl")
 
 export TransientSnapshots

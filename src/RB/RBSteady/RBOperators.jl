@@ -445,7 +445,7 @@ function _convert_to_block(op,V,U)
   op
 end
 
-function _convert_to_block(op::ParamOperator,V::T,U::T) where T<:MultiFieldFESpace{ConsecutiveMultiFieldStyle}
+function _convert_to_block(op::ParamOperator,V::T,U::T) where T<:MultiFieldFESpace
   Vb = _convert_to_block(V)
   Ub = _convert_to_block(U)
   feop = get_fe_operator(op)

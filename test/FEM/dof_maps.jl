@@ -54,38 +54,11 @@ end
 
 # ─── VectorDofMap ─────────────────────────────────────────────────────────────
 
-@testset "VectorDofMap identity" begin
-  dm = VectorDofMap((9,))
-  @test size(dm) == (9,)
-  # identity map: each index maps to itself
-  for j in 1:9
-    @test dm[j] == j
-  end
-  invert(dm)   # must not throw
-end
-
 @testset "VectorDofMap 2D" begin
   dm = VectorDofMap((3,4))
   @test ndims(dm) == 2
   @test size(dm) == (3,4)
   @test length(dm) == 12
-end
-
-@testset "VectorDofMap flatten" begin
-  dm = VectorDofMap((3,4))
-  f = flatten(dm)
-  @test ndims(f) == 1
-  @test size(f) == (12,)
-end
-
-@testset "InverseDofMap" begin
-  dm = VectorDofMap((6,))
-  inv_dm = invert(dm)
-  @test inv_dm isa InverseDofMap
-  # for identity dof map, inverse is identity
-  for j in 1:6
-    @test inv_dm[j] == j
-  end
 end
 
 # ─── SparsityPattern ──────────────────────────────────────────────────────────

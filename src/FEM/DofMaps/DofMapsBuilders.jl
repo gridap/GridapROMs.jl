@@ -19,6 +19,10 @@ function get_dof_map(f::MultiFieldFESpace)
   map(get_dof_map,f.spaces)
 end
 
+function get_dof_map(f::MultiFieldFESpace{<:BlockMultiFieldStyle})
+  _block_dof_map(f)
+end
+
 function get_sparse_dof_map(a::SparsityPattern,U::FESpace,V::FESpace)
   TrivialSparseMatrixDofMap(a)
 end
@@ -61,7 +65,7 @@ function get_sparse_dof_map(trial::MultiFieldFESpace,test::MultiFieldFESpace)
   end
 end
 
-# utils
+# mappings
 
 """
     get_cell_to_bg_cell(a::Union{SingleFieldFESpace,Triangulation}) -> AbstractVector
@@ -354,6 +358,17 @@ end
 function _get_dof_map(f::FESpace,b::Contribution)
   contribution(b.trians) do trian 
     _get_dof_map(f,b[trian])
+  end
+end
+
+function _block_dof_map(f::MultiFieldFESpace)
+  mfs = BlockMultiFieldStyle()
+  style = BlockMultiFieldStyle(mfs,f.spaces)
+  indices = map(get_dof_map,f.spaces)
+  if f.multi_field_style == style
+    indices
+  else
+    PermuteBlockDofMap(indices,f)
   end
 end
 

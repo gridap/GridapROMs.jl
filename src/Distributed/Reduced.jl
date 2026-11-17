@@ -753,7 +753,7 @@ function RBSteady._convert_to_block(V::DistributedMultiFieldFESpace)
   MultiFieldFESpace(V.field_fe_space;style=BlockMultiFieldStyle())
 end
 
-function RBSteady._convert_to_block(op::ParamOperator,V::T,U::T) where T<:DistributedMultiFieldFESpace{ConsecutiveMultiFieldStyle}
+function RBSteady._convert_to_block(op::ParamOperator,V::T,U::T) where T<:DistributedMultiFieldFESpace
   Vb = RBSteady._convert_to_block(V)
   Ub = RBSteady._convert_to_block(U)
   feop = get_fe_operator(op)

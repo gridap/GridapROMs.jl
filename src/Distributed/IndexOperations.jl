@@ -32,6 +32,21 @@ end
 GridapDistributed.local_views(i::PVectorDofMap) = local_views(i.rows)
 row_partition(i::PVectorDofMap) = row_partition(i.rows)
 
+struct PermuteBlockPartitionedDofMap{A<:AbstractVector{<:PartitionedDofMap},B<:DistributedMultiFieldFESpace} <: AbstractVector{PartitionedDofMap}
+  indices::A
+  space::B
+end
+
+Base.size(i::PermuteBlockPartitionedDofMap) = size(i.indices)
+Base.getindex(i::PermuteBlockPartitionedDofMap,j::Integer) = getindex(i.indices,j)
+Base.setindex!(i::PermuteBlockPartitionedDofMap,v,j::Integer) = setindex!(i.indices,v,j)
+
+function DofMaps.permute_blocks(i::PermuteBlockPartitionedDofMap,x)
+  map(1:num_fields(i.space)) do field
+    restrict_to_field(i.space,x,field)
+  end |> mortar
+end
+
 struct PSparseMatrixDofMap{A<:PRange,B<:PRange,C<:AbstractArray{<:SparsityPattern}} <: PartitionedDofMap
   rows::A
   cols::A
@@ -81,6 +96,21 @@ end
 function DofMaps.get_dof_map(f::DistributedMultiFieldFESpace)
   blocks = map(get_dof_map,f.field_fe_space)
   BlockPVectorDofMap(blocks,get_free_dof_ids(f))
+end
+
+function DofMaps.get_dof_map(f::DistributedMultiFieldFESpace{<:BlockMultiFieldStyle})
+  DofMaps._block_dof_map(f)
+end
+
+function DofMaps._block_dof_map(f::DistributedMultiFieldFESpace)
+  mfs = BlockMultiFieldStyle()
+  style = BlockMultiFieldStyle(mfs,f.field_fe_space)
+  blocks = map(get_dof_map,f.field_fe_space)
+  if f.multi_field_style == style
+    BlockPVectorDofMap(blocks,get_free_dof_ids(f))
+  else
+    PermuteBlockPartitionedDofMap(blocks,f)
+  end
 end
 
 function DofMaps.get_sparse_dof_map(trial::DistributedSingleFieldFESpace,test::DistributedSingleFieldFESpace)

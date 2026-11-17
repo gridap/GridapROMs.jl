@@ -89,6 +89,15 @@ function ParamDataStructures.Snapshots(
 end
 
 function ParamDataStructures.Snapshots(
+  data::BlockPArray,
+  i::PermuteBlockPartitionedDofMap,
+  r::AbstractRealisation
+  )
+
+  Snapshots(permute_blocks(i,data),i.indices,r)
+end
+
+function ParamDataStructures.Snapshots(
   data::PVector,
   i::AbstractArray{<:PartitionedDofMap},
   r::AbstractRealisation
@@ -110,6 +119,20 @@ function ParamDataStructures.Snapshots(
     Snapshots(dataj,data0j,i[j],r)
   end
   BlockSnapshots(array)
+end
+
+function ParamDataStructures.Snapshots(
+  data::BlockPArray,
+  data0::Tuple{Vararg{BlockPArray}},
+  i::PermuteBlockPartitionedDofMap,
+  r::TransientRealisation
+  )
+
+  Snapshots(
+    permute_blocks(i,data),
+    map(d0 -> permute_blocks(i,d0),data0),
+    i.indices,r
+  )
 end
 
 function ParamDataStructures.Snapshots(

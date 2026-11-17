@@ -4,8 +4,8 @@
 Type representing an indexing strategy for FE quantitites (e.g. FE vectors such as
 FE solutions and residuals, or FE sparse matrices such as FE Jacobians). Subtypes:
 
-- [`InverseDofMap`](@ref)
 - [`VectorDofMap`](@ref)
+- [`PermuteBlockDofMap`](@ref)
 - [`TrivialSparseMatrixDofMap`](@ref)
 - [`SparseMatrixDofMap`](@ref)
 """
@@ -22,69 +22,6 @@ function remove_masked_dofs(i::AbstractDofMap)
   i′ = collect(vec(i))
   deleteat!(i′,findall(iszero,i′))
   i′
-end
-
-"""
-    vectorize(i::AbstractDofMap) -> AbstractVector
-
-Reshapes `i` as a vector, and removes the masked dofs in `i` (if any)
-"""
-function vectorize(i::AbstractDofMap)
-  remove_masked_dofs(i)
-end
-
-"""
-    flatten(i::AbstractDofMap) -> TrivialDofMap
-
-Flattens `i`, the output will be a dof map with ndims == 1
-"""
-flatten(i::AbstractDofMap) = @abstractmethod
-flatten(i::TrivialDofMap) = i
-
-"""
-    invert(i::AbstractDofMap) -> InverseDofMap
-
-Retruns an [`InverseDofMap`](@ref) object out of an existing dof map `i`
-"""
-function invert(i::AbstractDofMap)
-  InverseDofMap(i)
-end
-
-"""
-    struct InverseDofMap{D,Ti,I<:AbstractDofMap{D,Ti}} <: AbstractDofMap{D,Ti}
-      dof_map::I
-    end
-
-Inverse dof map of a given [`AbstractDofMap`](@ref) object `dof_map`
-"""
-struct InverseDofMap{D,Ti,I<:AbstractDofMap{D,Ti}} <: AbstractDofMap{D,Ti}
-  dof_map::I
-end
-
-Base.size(i::InverseDofMap) = size(i.dof_map)
-
-function Base.getindex(i::InverseDofMap,j::Integer)
-  index = i.dof_map[j]
-  iszero(index) ? index : j
-end
-
-function Base.setindex!(i::InverseDofMap,v,j::Integer)
-  index = i.dof_map[j]
-  !iszero(index) && setindex!(i.dof_map,v,index)
-end
-
-function Base.reshape(i::InverseDofMap,s::Vararg{Int})
-  InverseDofMap(reshape(i.dof_map,s...))
-end
-
-flatten(i::InverseDofMap) = InverseDofMap(flatten(i.dof_map))
-
-for f in (:vectorize,:flatten,:invert)
-  @eval begin
-    function $f(i::AbstractArray{<:AbstractDofMap,N},args...) where N
-      map(x -> $f(x,args...),i)
-    end
-  end
 end
 
 """
@@ -127,7 +64,22 @@ Base.size(i::VectorDofMap) = size(i.indices)
 Base.getindex(i::VectorDofMap,j::Integer) = getindex(i.indices,j)
 Base.setindex!(i::VectorDofMap,v,j::Integer) = setindex!(i.indices,v,j)
 
-flatten(i::VectorDofMap) = VectorDofMap(vec(i.indices))
+struct PermuteBlockDofMap{D,Tv,A<:AbstractVector{<:AbstractArray{Tv,D}},B<:MultiFieldFESpace} <: AbstractVector{AbstractDofMap{D,Tv}}
+  indices::A
+  space::B
+end
+
+Base.size(i::PermuteBlockDofMap) = size(i.indices)
+Base.getindex(i::PermuteBlockDofMap,j::Integer) = getindex(i.indices,j)
+Base.setindex!(i::PermuteBlockDofMap,v,j::Integer) = setindex!(i.indices,v,j)
+
+permute_blocks(i::AbstractDofMap,x) = @abstractmethod
+
+function permute_blocks(i::PermuteBlockDofMap,x)
+  map(1:num_fields(i.space)) do field
+    restrict_to_field(i.space,x,field)
+  end |> mortar
+end
 
 """
     abstract type AbstractSparseDofMap{D,Ti} <: AbstractDofMap{D,Ti} end
@@ -189,8 +141,6 @@ function Base.setindex!(i::SparseMatrixDofMap,v,j::Integer)
 end
 
 get_sparsity(i::SparseMatrixDofMap) = i.sparsity
-
-flatten(i::SparseMatrixDofMap) = TrivialSparseMatrixDofMap(i.sparsity)
 
 for f in (:recast,:recast_indices,:recast_split_indices,:sparsify_indices)
   @eval begin

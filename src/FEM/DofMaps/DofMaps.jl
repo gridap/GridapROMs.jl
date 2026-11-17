@@ -20,8 +20,8 @@ reduced-basis and tensor-product machinery.  Main components:
   patterns from assembled FE operators.
 
 - **DOF-map interface** (`DofMapsInterface.jl`) — `AbstractDofMap` hierarchy:
-  `TrivialDofMap`, `InverseDofMap`, `VectorDofMap`, `TrivialSparseMatrixDofMap`,
-  `SparseMatrixDofMap`.  Core operations: `invert`, `vectorize`, `flatten`.
+  `TrivialDofMap`, `VectorDofMap`, `PermuteBlockDofMap`, `TrivialSparseMatrixDofMap`,
+  `SparseMatrixDofMap`.
 
 - **DOF-map builders** (`DofMapsBuilders.jl`) — high-level constructors that
   extract DOF maps from Gridap FE spaces and embedded meshes:
@@ -48,6 +48,7 @@ using Gridap.Algebra
 using Gridap.CellData
 using Gridap.FESpaces
 using Gridap.Geometry
+using Gridap.MultiField
 using Gridap.ReferenceFEs
 using Gridap.TensorValues
 using Gridap.Helpers
@@ -93,13 +94,11 @@ include("SparsityPatterns.jl")
 export AbstractDofMap
 export AbstractSparseDofMap
 export TrivialDofMap
-export InverseDofMap
 export VectorDofMap
+export PermuteBlockDofMap
 export TrivialSparseMatrixDofMap
 export SparseMatrixDofMap
-export invert
-export vectorize
-export flatten
+export permute_blocks
 include("DofMapsInterface.jl")
 
 export get_dof_map
