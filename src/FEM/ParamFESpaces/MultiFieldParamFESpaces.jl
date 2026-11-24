@@ -131,12 +131,12 @@ function FESpaces.interpolate_dirichlet(
   MultiFieldFEFunction(free_values,f,blocks)
 end
 
-function FESpaces.zero_free_values(f::MultiFieldParamFESpace{<:BlockMultiFieldStyle})
-  mortar(map(zero_free_values,f.spaces))
+function FESpaces.zero_free_values(f::MultiFieldParamFESpace)
+  param_zero_free_values(f)
 end
 
-function FESpaces.zero_dirichlet_values(f::MultiFieldParamFESpace{<:BlockMultiFieldStyle})
-  mortar(map(zero_dirichlet_values,f.spaces))
+function FESpaces.zero_dirichlet_values(f::MultiFieldParamFESpace)
+  param_zero_dirichlet_values(f)
 end
 
 function ParamDataStructures.param_length(f::MultiFieldParamFESpace)
@@ -152,14 +152,12 @@ function ParamDataStructures.param_getindex(f::MultiFieldParamFESpace,index::Int
   MultiFieldFESpace(fi;style)
 end
 
-get_vector_type2(f::MultiFieldParamFESpace) = get_vector_type2(first(f.spaces))
-
-function FESpaces.zero_free_values(f::MultiFieldParamFESpace)
-  param_zero_free_values(f)
-end
-
 function ParamDataStructures.parameterise(f::MultiFieldFESpace,plength::Int)
   spaces = map(s -> parameterise(s,plength),f.spaces)
   style = f.multi_field_style
   MultiFieldFESpace(spaces;style)
+end
+
+function get_vector_type2(f::MultiFieldParamFESpace{MS,CS,BlockParamVector{T,A,B}}) where {MS,CS,T,A,B}
+  BlockVector{T,Vector{eltype2(A)},B}
 end

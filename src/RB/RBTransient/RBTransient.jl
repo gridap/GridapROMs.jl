@@ -70,6 +70,8 @@ export TimeMarchingReduction
 export TransientReduction
 export KroneckerReduction
 export SequentialReduction
+export PetrovTimeDerivative
+export TransientPetrovGalerkinReduction
 export TransientHyperReduction
 export TransientTrivialHyperReduction
 export TransientNoHyperReduction
@@ -86,6 +88,7 @@ include("ReductionMethods.jl")
 export ODERBParamVector
 include("RBParamVectors.jl")
 
+export discrete_time_derivative
 include("RBSolvers.jl")
 
 include("TTLinearAlgebra.jl")

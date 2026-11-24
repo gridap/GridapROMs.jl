@@ -20,7 +20,7 @@ reduced-basis and tensor-product machinery.  Main components:
   patterns from assembled FE operators.
 
 - **DOF-map interface** (`DofMapsInterface.jl`) — `AbstractDofMap` hierarchy:
-  `TrivialDofMap`, `VectorDofMap`, `PermuteBlockDofMap`, `TrivialSparseMatrixDofMap`,
+  `TrivialDofMap`, `VectorDofMap`, `PermuteBlocksDofMap`, `TrivialSparseMatrixDofMap`,
   `SparseMatrixDofMap`.
 
 - **DOF-map builders** (`DofMapsBuilders.jl`) — high-level constructors that
@@ -95,7 +95,7 @@ export AbstractDofMap
 export AbstractSparseDofMap
 export TrivialDofMap
 export VectorDofMap
-export PermuteBlockDofMap
+export PermuteBlocksDofMap
 export TrivialSparseMatrixDofMap
 export SparseMatrixDofMap
 export permute_blocks

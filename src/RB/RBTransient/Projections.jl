@@ -637,6 +637,26 @@ for f in (:project_space!,:inv_project_space!)
   end
 end
 
+# time derivatives
+
+function discrete_time_derivative(a::AbstractMatrix,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
+  b = ConsecutiveParamArray(a')
+  time_combination(c,b,us0)
+end
+
+function discrete_time_derivative(a::TransientProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
+  ûs0 = ntuple(i -> space_project(a,us0[i]),Val(N))
+  proj_space = get_projection_space(a)
+  basis_t = get_basis_time(a)
+  basis_ṫ = discrete_time_derivative(basis_t,c,ûs0)
+  return TransientProjection(proj_space,basis_ṫ)
+end
+
+function discrete_time_derivative(a::BlockProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
+  ȧ = map(i -> discrete_time_derivative(a[i],c,us0),eachindex(a))
+  return BlockProjection(ȧ)
+end
+
 # utils
 
 _to_ttsvd(a::SequentialProjection) = TTSVDProjection(get_cores(a),get_dof_map(a))

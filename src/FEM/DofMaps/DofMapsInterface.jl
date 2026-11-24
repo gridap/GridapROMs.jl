@@ -5,7 +5,7 @@ Type representing an indexing strategy for FE quantitites (e.g. FE vectors such 
 FE solutions and residuals, or FE sparse matrices such as FE Jacobians). Subtypes:
 
 - [`VectorDofMap`](@ref)
-- [`PermuteBlockDofMap`](@ref)
+- [`PermuteBlocksDofMap`](@ref)
 - [`TrivialSparseMatrixDofMap`](@ref)
 - [`SparseMatrixDofMap`](@ref)
 """
@@ -64,18 +64,18 @@ Base.size(i::VectorDofMap) = size(i.indices)
 Base.getindex(i::VectorDofMap,j::Integer) = getindex(i.indices,j)
 Base.setindex!(i::VectorDofMap,v,j::Integer) = setindex!(i.indices,v,j)
 
-struct PermuteBlockDofMap{D,Tv,A<:AbstractVector{<:AbstractArray{Tv,D}},B<:MultiFieldFESpace} <: AbstractVector{AbstractDofMap{D,Tv}}
+struct PermuteBlocksDofMap{D,Tv,A<:AbstractVector{<:AbstractArray{Tv,D}},B<:MultiFieldFESpace} <: AbstractVector{AbstractDofMap{D,Tv}}
   indices::A
   space::B
 end
 
-Base.size(i::PermuteBlockDofMap) = size(i.indices)
-Base.getindex(i::PermuteBlockDofMap,j::Integer) = getindex(i.indices,j)
-Base.setindex!(i::PermuteBlockDofMap,v,j::Integer) = setindex!(i.indices,v,j)
+Base.size(i::PermuteBlocksDofMap) = size(i.indices)
+Base.getindex(i::PermuteBlocksDofMap,j::Integer) = getindex(i.indices,j)
+Base.setindex!(i::PermuteBlocksDofMap,v,j::Integer) = setindex!(i.indices,v,j)
 
 permute_blocks(i::AbstractDofMap,x) = @abstractmethod
 
-function permute_blocks(i::PermuteBlockDofMap,x)
+function permute_blocks(i::PermuteBlocksDofMap,x)
   map(1:num_fields(i.space)) do field
     restrict_to_field(i.space,x,field)
   end |> mortar

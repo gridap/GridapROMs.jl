@@ -1,7 +1,34 @@
+function RBSteady.reduced_spaces(red::TransientPetrovGalerkinReduction,feop::ParamOperator,s::AbstractSnapshots)
+  @abstractmethod
+end
+
+function RBSteady.reduced_spaces(red::TransientLSPGReduction,feop::ParamOperator,s::AbstractSnapshots)
+  J = compute_jacobian(feop,s)
+  trial_basis = reduced_basis(red,feop,s)
+  test_basis = lspg(trial_basis,J)
+  reduced_trial = reduced_subspace(get_trial(feop),trial_basis)
+  reduced_test = reduced_subspace(get_test(feop),test_basis)
+  return reduced_trial,reduced_test
+end
+
+function RBSteady.reduced_spaces(red::TransientTDPGReduction,feop::ParamOperator,s::AbstractSnapshots)
+  trial_basis = reduced_basis(red,feop,s)
+  test_basis = discrete_time_derivative(red,trial_basis)
+  reduced_trial = reduced_subspace(get_trial(feop),trial_basis)
+  reduced_test = reduced_subspace(get_test(feop),test_basis)
+  return reduced_trial,reduced_test
+end
+
 function ODEs.time_derivative(r::RBSpace)
   fet = time_derivative(get_fe_space(r))
   rb = get_reduced_subspace(r)
   reduced_subspace(fet,rb)
+end
+
+function discrete_time_derivative(r::RBSpace,args...)
+  fet = time_derivative(get_fe_space(r))
+  rbt = discrete_time_derivative(get_subspace(r),args...)
+  reduced_subspace(fet,rbt)
 end
 
 for (f,f!) in zip((:space_project,:space_inv_project),(:project_space!,:inv_project_space!))
@@ -24,4 +51,16 @@ end
 function space_inv_project(r::RBSpace,a::RBParamVector)
   inv_project_space!(a.fe_data,r,a.data)
   return a.fe_data
+end
+
+function RBSteady.lspg(a::TransientProjection,J::AbstractMatrix)
+  #TODO
+end
+
+function RBSteady.compute_jacobian(feop::ODEParamOperator,s::AbstractSnapshots)
+  r = get_realisation(s)
+  x = get_param_data(s)
+  x0 = get_initial_param_data(s)
+  ws = ntuple(_ -> 1,Val(get_order(feop)+1))
+  jacobian(feop,r,x,ws,x0)
 end

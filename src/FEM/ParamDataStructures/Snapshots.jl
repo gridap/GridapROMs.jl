@@ -215,7 +215,7 @@ end
 
 function Snapshots(
   data::BlockParamArray,
-  i::PermuteBlockDofMap,
+  i::PermuteBlocksDofMap,
   r::AbstractRealisation
   )
 

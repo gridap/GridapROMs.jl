@@ -169,29 +169,19 @@ function ParamDataStructures.param_length(f::DistributedParamFESpace)
   param_length(getany(local_views(f)))
 end
 
-function ParamFESpaces.get_vector_type2(f::DistributedSingleFieldParamFESpace)
+function ParamFESpaces.get_vector_type2(f::DistributedParamFESpace)
+  _partition(::Type{V}) where V = PVector{V,Any,Any,Any,eltype(V)}
+  _partition(::Type{V}) where {V<:BlockVector{T}} where T = BlockPVector{Vector{T},T,Any,Any}
   V = ParamFESpaces.get_vector_type2(getany(local_views(f)))
-  typeof(PVector{V}(undef,partition(get_free_dof_ids(f))))
-end
-
-function ParamFESpaces.get_vector_type2(f::DistributedMultiFieldParamFESpace)
-  ParamFESpaces.get_vector_type2(first(f.field_fe_space))
+  _partition(V)
 end
 
 function FESpaces.zero_free_values(f::DistributedParamFESpace)
   param_zero_free_values(f)
 end
 
-function FESpaces.zero_dirichlet_values(f::DistributedParamFESpace)
-  param_zero_dirichlet_values(f)
-end
-
 function FESpaces.zero_dirichlet_values(f::DistributedSingleFieldParamFESpace)
   map(zero_dirichlet_values,local_views(f))
-end
-
-function FESpaces.zero_free_values(f::DistributedMultiFieldParamFESpace{<:BlockMultiFieldStyle})
-  mortar(map(zero_free_values,f.field_fe_space))
 end
 
 function FESpaces.zero_dirichlet_values(f::DistributedMultiFieldParamFESpace)

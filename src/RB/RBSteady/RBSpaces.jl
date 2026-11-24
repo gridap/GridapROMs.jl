@@ -20,6 +20,19 @@ function reduced_spaces(red::Reduction,feop::ParamOperator,s::AbstractSnapshots)
   return reduced_trial,reduced_test
 end
 
+function reduced_spaces(red::PetrovGalerkinReduction,feop::ParamOperator,s::AbstractSnapshots)
+  @abstractmethod
+end
+
+function reduced_spaces(red::LSPGReduction,feop::ParamOperator,s::AbstractSnapshots)
+  J = compute_jacobian(feop,s)
+  trial_basis = reduced_basis(red,feop,s)
+  test_basis = lspg(trial_basis,J)
+  reduced_trial = reduced_subspace(get_trial(feop),trial_basis)
+  reduced_test = reduced_subspace(get_test(feop),test_basis)
+  return reduced_trial,reduced_test
+end
+
 """
     reduced_basis(red::Reduction,s::AbstractSnapshots,args...) -> Projection
 
@@ -256,3 +269,28 @@ function FESpaces.zero_free_values(r::MultiFieldRBSpace)
   RBParamVector(mortar(data_blocks),mortar(fe_data_blocks))
 end
 
+# LSPG
+
+function lspg(a::Projection,J::AbstractMatrix)
+  ja = gram_schmidt(J*a)
+  Projection(ja)
+end
+
+function lspg(a::NormedProjection,J::AbstractMatrix)
+  X = get_norm_matrix(a)
+  ja = gram_schmidt(J*a,X)
+  Projection(ja,X)
+end
+
+function lspg(a::BlockProjection,J::AbstractMatrix)
+  array = map(blocks(a),blocks(J)) do a,J
+    lspg(a,J) 
+  end
+  BlockProjection(array)
+end
+
+function compute_jacobian(feop::ParamOperator,s::AbstractSnapshots)
+  r = get_realisation(s)
+  x = get_param_data(s)
+  jacobian(feop,r,x)
+end

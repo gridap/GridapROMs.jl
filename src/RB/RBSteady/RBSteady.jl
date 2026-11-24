@@ -85,10 +85,10 @@ export TTSVDRanks
 export AssembleOperator
 export assemble_operator
 export NormStyle
-export ℓ2
 export EuclideanNorm
 export L2
 export H1
+export ℓ2
 export NitscheH1
 export EnergyNorm
 export CouplingStyle
@@ -107,6 +107,10 @@ export PODReduction
 export TTSVDReduction 
 export LocalReduction
 export SupremizerReduction
+export PGStrategy
+export LSPG
+export PetrovGalerkinReduction
+export LSPGReduction
 export HyperReduction
 export TrivialHyperReduction
 export NoHyperReduction
@@ -200,6 +204,8 @@ export reduced_subspace
 export reduced_spaces
 export reduced_basis
 export get_reduced_subspace
+export lspg
+export compute_jacobian
 include("RBSpaces.jl")
 
 export IntegrationDomain

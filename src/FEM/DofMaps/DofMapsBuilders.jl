@@ -368,7 +368,7 @@ function _block_dof_map(f::MultiFieldFESpace)
   if f.multi_field_style == style
     indices
   else
-    PermuteBlockDofMap(indices,f)
+    PermuteBlocksDofMap(indices,f)
   end
 end
 

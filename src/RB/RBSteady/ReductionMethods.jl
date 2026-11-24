@@ -95,6 +95,7 @@ Subtypes:
 - [`DirectReduction`](@ref)
 - [`GreedyReduction`](@ref)
 - [`SupremizerReduction`](@ref)
+- [`PetrovGalerkinReduction`](@ref)
 - [`HyperReduction`](@ref)
 - [`TransientReduction`](@ref)
 """
@@ -344,6 +345,34 @@ end
 function Reduction(coupling::AssembleOperator,args...;kwargs...)
   SupremizerReduction(coupling,args...;kwargs...)
 end
+
+abstract type PGStrategy end
+struct LSPG <: PGStrategy end
+
+struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
+  reduction::R
+  strategy::S
+end
+
+function PetrovGalerkinReduction(reduction::Reduction;strategy=LSPG())
+  PetrovGalerkinReduction(reduction,strategy)
+end
+
+function PetrovGalerkinReduction(args...;strategy=LSPG(),kwargs...)
+  reduction = Reduction(args...;kwargs...)
+  PetrovGalerkinReduction(reduction,strategy)
+end
+
+function Reduction(strategy::PGStrategy,args...;kwargs...)
+  PetrovGalerkinReduction(args...;strategy=strategy,kwargs...)
+end
+
+const LSPGReduction{A,B,R<:Reduction{A,B}} = PetrovGalerkinReduction{LSPG,A,B,R}
+
+get_reduction(r::PetrovGalerkinReduction) = r.reduction
+ReductionStyle(r::PetrovGalerkinReduction) = ReductionStyle(get_reduction(r))
+NormStyle(r::PetrovGalerkinReduction) = NormStyle(get_reduction(r))
+ParamDataStructures.num_params(r::PetrovGalerkinReduction) = num_params(get_reduction(r))
 
 """
     abstract type HyperReduction{A} <: Reduction{A,EuclideanNorm} end
