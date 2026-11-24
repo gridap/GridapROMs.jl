@@ -161,3 +161,7 @@ end
 function get_vector_type2(f::MultiFieldParamFESpace{MS,CS,BlockParamVector{T,A,B}}) where {MS,CS,T,A,B}
   BlockVector{T,Vector{eltype2(A)},B}
 end
+
+function get_vector_type2(f::MultiFieldParamFESpace{MS,CS,V}) where {MS,CS,T,V<:AbstractParamVector{T}}
+  Vector{T}
+end

@@ -145,6 +145,18 @@ struct TransientPetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: TransientRed
   strategy::S
 end
 
+function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strategy::PGStrategy)
+  @warn "No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
+  of the reduced problem is already achieved. The supremizer enrichment will be ignored"
+  TransientPetrovGalerkinReduction(get_reduction(reduction),strategy)
+end
+
+function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strategy::PetrovTimeDerivative)
+  @error "For saddle-point problems requiring stabilization (e.g. Stokes, Navier-Stokes equations) do not 
+  use a Petrov-Galerkin reduction with a PetrovTimeDerivative strategy; either use a LSPG strategy or 
+  the supremizer enrichment."
+end
+
 function RBSteady.PetrovGalerkinReduction(reduction::TransientReduction;strategy=PetrovTimeDerivative())
   TransientPetrovGalerkinReduction(reduction,strategy)
 end

@@ -667,7 +667,7 @@ function discrete_time_derivative(a::TransientProjection,c::TimeCombination,us0:
 end
 
 function discrete_time_derivative(a::BlockProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
-  ȧ = map(i -> discrete_time_derivative(a[i],c,us0),eachindex(a))
+  ȧ = map(i -> discrete_time_derivative(a[i],c,map(u -> blocks(u)[i],us0)),eachindex(a))
   return BlockProjection(ȧ)
 end
 

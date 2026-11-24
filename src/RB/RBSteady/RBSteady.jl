@@ -206,7 +206,6 @@ export reduced_basis
 export get_reduced_subspace
 export lspg
 export compute_jacobian
-export get_trial_reduction
 include("RBSpaces.jl")
 
 export IntegrationDomain

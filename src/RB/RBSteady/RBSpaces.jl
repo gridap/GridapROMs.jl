@@ -273,7 +273,8 @@ end
 
 function lspg(a::Projection,J::AbstractMatrix)
   maxrank = num_reduced_dofs(a)
-  ja = gram_schmidt(J*get_basis(a);maxrank)
+  Ja = J*get_basis(a)
+  ja = gram_schmidt(Ja;maxrank)
   GenericProjection(ja,get_dof_map(a))
 end
 
@@ -281,21 +282,23 @@ function lspg(a::NormedProjection,J::AbstractMatrix)
   X = get_norm_matrix(a)
   P = lspg_prec(X)
   maxrank = num_reduced_dofs(a)
-  ja = gram_schmidt(J*get_basis(a),P;maxrank)
-  proj = GenericProjection(ja,get_dof_map(a))
+  PJa = supremizers(P,J,get_basis(a))
+  pja = gram_schmidt(PJa;maxrank)
+  proj = GenericProjection(pja,get_dof_map(a))
   NormedProjection(proj,X)
 end
 
 function lspg(a::BlockProjection,J::AbstractMatrix)
-  array = map(blockaxes(J,1)) do i
-    local Jai
+  Jblocks = blocks(J)
+  array = map(1:blocksize(J,1)) do i
+    local Jai = nothing
     maxrank = num_reduced_dofs(a[i])
-    for j in blockaxes(J,2)
-      jai = blocks(J)[i,j]*get_basis(a[j])
+    for j in 1:blocksize(J,2)
+      Jaij = Jblocks[i,j]*get_basis(a[j])
       if isa(Jai,Nothing)
-        Jai = gram_schmidt(jai;maxrank)
+        Jai = gram_schmidt(Jaij;maxrank)
       else
-        Jai = gram_schmidt(hcat(Jai,jai);maxrank)
+        Jai = gram_schmidt(hcat(Jai,Jaij);maxrank)
       end
     end
     GenericProjection(Jai,get_dof_map(a[i]))
@@ -304,20 +307,21 @@ function lspg(a::BlockProjection,J::AbstractMatrix)
 end
 
 function lspg(a::BlockProjection{<:NormedProjection},J::AbstractMatrix)
-  array = map(blockaxes(J,1)) do i
-    local Jai
+  Jblocks = blocks(J)
+  array = map(1:blocksize(J,1)) do i
+    local PJai = nothing
     X = get_norm_matrix(a[i])
     P = lspg_prec(X)
     maxrank = num_reduced_dofs(a[i])
-    for j in blockaxes(J,2)
-      jai = blocks(J)[i,j]*get_basis(a[j])
-      if isa(Jai,Nothing)
-        Jai = gram_schmidt(jai,P;maxrank)
+    for j in 1:blocksize(J,2)
+      PJaij = supremizers(P,Jblocks[i,j],get_basis(a[j]))
+      if isa(PJai,Nothing)
+        PJai = gram_schmidt(PJaij;maxrank)
       else
-        Jai = gram_schmidt(hcat(Jai,jai),P;maxrank)
+        PJai = gram_schmidt(hcat(PJai,PJaij);maxrank)
       end
     end
-    proj = GenericProjection(Jai,get_dof_map(a[i]))
+    proj = GenericProjection(PJai,get_dof_map(a[i]))
     NormedProjection(proj,X)
   end
   BlockProjection(array)
@@ -327,13 +331,7 @@ end
 # 10.1016/j.cma.2018.06.035
 # 10.1137/22M1509114
 function lspg_prec(X::AbstractMatrix)
-  d = diag(X)
-  for (i,di) in enumerate(d)
-    if abs(di) > eps(eltype(d))
-      d[i] = 1 / di
-    end
-  end
-  Diagonal(d)
+  Diagonal(diag(X))
 end
 
 function compute_jacobian(feop::ParamOperator,s::AbstractSnapshots)

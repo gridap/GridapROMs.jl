@@ -96,6 +96,10 @@ function Algebra.allocate_in_range(r::DistributedMultiFieldRBSpace,x̂::Abstract
   parameterise(x,param_length(x̂))
 end
 
+function RBSteady.lspg_prec(X::PSparseMatrix)
+  #TODO diagonal preconditioner
+end
+
 # galerkin projections
 
 function RBSteady.galerkin_projection(Φl::GenericPMatrix,b::PVector)

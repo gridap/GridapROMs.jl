@@ -3,7 +3,7 @@ function RBSteady.reduced_spaces(red::TransientPetrovGalerkinReduction,feop::Par
 end
 
 function RBSteady.reduced_basis(red::TransientPetrovGalerkinReduction,feop::ParamOperator,s::AbstractSnapshots)
-  reduced_basis(get_trial_reduction(get_reduction(red)),feop,s)
+  reduced_basis(get_reduction(red),feop,s)
 end
 
 function RBSteady.reduced_spaces(red::TransientLSPGReduction,feop::ParamOperator,s::AbstractSnapshots)
