@@ -33,7 +33,7 @@ end
 function Base.iterate(sol::ODEParamSolution,state)
   r0,state0,statef,uf,odecache = state
 
-  if get_times(r0) >= get_final_time(sol.r) - eps()
+  if get_times(r0) >= get_final_time(sol.r) - sol.solver.dt/2
     return nothing
   end
 

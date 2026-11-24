@@ -140,7 +140,7 @@ struct PetrovTimeDerivative{A,N} <: PGStrategy
   combination::CombinationOrder{A,N}
 end
 
-struct TransientPetrovGalerkinReduction{S,A,B,R<:TransientReduction{A,B}} <: TransientReduction{A,B}
+struct TransientPetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: TransientReduction{A,B}
   reduction::R
   strategy::S
 end
@@ -149,9 +149,17 @@ function RBSteady.PetrovGalerkinReduction(reduction::TransientReduction;strategy
   TransientPetrovGalerkinReduction(reduction,strategy)
 end
 
-const TransientLSPGReduction{A,B,R<:TransientReduction{A,B}} = TransientPetrovGalerkinReduction{LSPG,A,B,R}
+function RBSteady.PetrovGalerkinReduction(
+  reduction::LocalReduction{<:Any,<:Any,<:TransientReduction};
+  strategy=PetrovTimeDerivative()
+  )
 
-const TransientTDPGReduction{A,B,R<:TransientReduction{A,B}} = TransientPetrovGalerkinReduction{<:PetrovTimeDerivative,A,B,R}
+  TransientPetrovGalerkinReduction(reduction,strategy)
+end
+
+const TransientLSPGReduction{A,B,R<:Reduction{A,B}} = TransientPetrovGalerkinReduction{LSPG,A,B,R}
+
+const TransientTDPGReduction{A,B,R<:Reduction{A,B}} = TransientPetrovGalerkinReduction{<:PetrovTimeDerivative,A,B,R}
 
 RBSteady.get_reduction(r::TransientPetrovGalerkinReduction) = r.reduction
 RBSteady.ReductionStyle(r::TransientPetrovGalerkinReduction) = ReductionStyle(r.reduction)

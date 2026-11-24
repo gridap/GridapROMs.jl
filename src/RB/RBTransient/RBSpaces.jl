@@ -2,6 +2,10 @@ function RBSteady.reduced_spaces(red::TransientPetrovGalerkinReduction,feop::Par
   @abstractmethod
 end
 
+function RBSteady.reduced_basis(red::TransientPetrovGalerkinReduction,feop::ParamOperator,s::AbstractSnapshots)
+  reduced_basis(get_trial_reduction(get_reduction(red)),feop,s)
+end
+
 function RBSteady.reduced_spaces(red::TransientLSPGReduction,feop::ParamOperator,s::AbstractSnapshots)
   J = compute_jacobian(feop,s)
   trial_basis = reduced_basis(red,feop,s)

@@ -21,6 +21,30 @@ function RBSteady.RBSolver(
   RBSolver(fesolver,reduction,residual_reduction,jacobian_reduction;tracker=RBPerformanceTracker(;verbose))
 end
 
+function RBSteady.RBSolver(
+  fesolver::GeneralizedAlpha2,
+  reduction::Reduction;
+  nparams_res=20,
+  nparams_jacs=ntuple(_ -> 20,get_time_order(fesolver)+1),
+  verbose=true,
+  hypred_strategy=:deim,
+  kwargs...
+  )
+
+  c = TimeCombination(fesolver)
+  res_hypred_strategy = hypred_strategy==:time_affine ? :deim : hypred_strategy
+  r′ = TransientPetrovGalerkinReduction(reduction,PetrovTimeDerivative(CombinationOrder{1}(c)))
+  residual_reduction = TransientHyperReduction(c,r′;nparams=nparams_res,hypred_strategy=res_hypred_strategy,kwargs...)
+  jacobian_reduction = ntuple(
+    i -> TransientHyperReduction(
+      CombinationOrder{i}(c),r′;
+      nparams=nparams_jacs[i],hypred_strategy,kwargs...
+    ),
+    Val(get_time_order(fesolver)+1)
+  )
+  RBSolver(fesolver,r′,residual_reduction,jacobian_reduction;tracker=RBPerformanceTracker(;verbose))
+end
+
 const TransientRBSolver{A<:ODESolver,B,C,D,E} = RBSolver{A,B,C,D,E}
 
 ParamODEs.TimeCombination(s::TransientRBSolver) = TimeCombination(get_fe_solver(s))

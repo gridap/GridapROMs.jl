@@ -272,22 +272,68 @@ end
 # LSPG
 
 function lspg(a::Projection,J::AbstractMatrix)
-  ja = gram_schmidt(J*get_basis(a))
+  maxrank = num_reduced_dofs(a)
+  ja = gram_schmidt(J*get_basis(a);maxrank)
   GenericProjection(ja,get_dof_map(a))
 end
 
 function lspg(a::NormedProjection,J::AbstractMatrix)
   X = get_norm_matrix(a)
-  ja = gram_schmidt(J*get_basis(a),X)
+  P = lspg_prec(X)
+  maxrank = num_reduced_dofs(a)
+  ja = gram_schmidt(J*get_basis(a),P;maxrank)
   proj = GenericProjection(ja,get_dof_map(a))
   NormedProjection(proj,X)
 end
 
 function lspg(a::BlockProjection,J::AbstractMatrix)
-  array = map(blocks(a),blocks(J)) do a,J
-    lspg(a,J) 
+  array = map(blockaxes(J,1)) do i
+    local Jai
+    maxrank = num_reduced_dofs(a[i])
+    for j in blockaxes(J,2)
+      jai = blocks(J)[i,j]*get_basis(a[j])
+      if isa(Jai,Nothing)
+        Jai = gram_schmidt(jai;maxrank)
+      else
+        Jai = gram_schmidt(hcat(Jai,jai);maxrank)
+      end
+    end
+    GenericProjection(Jai,get_dof_map(a[i]))
   end
   BlockProjection(array)
+end
+
+function lspg(a::BlockProjection{<:NormedProjection},J::AbstractMatrix)
+  array = map(blockaxes(J,1)) do i
+    local Jai
+    X = get_norm_matrix(a[i])
+    P = lspg_prec(X)
+    maxrank = num_reduced_dofs(a[i])
+    for j in blockaxes(J,2)
+      jai = blocks(J)[i,j]*get_basis(a[j])
+      if isa(Jai,Nothing)
+        Jai = gram_schmidt(jai,P;maxrank)
+      else
+        Jai = gram_schmidt(hcat(Jai,jai),P;maxrank)
+      end
+    end
+    proj = GenericProjection(Jai,get_dof_map(a[i]))
+    NormedProjection(proj,X)
+  end
+  BlockProjection(array)
+end
+
+# Instead of inverting the norm matrix, we use a diagonal preconditioner. References:
+# 10.1016/j.cma.2018.06.035
+# 10.1137/22M1509114
+function lspg_prec(X::AbstractMatrix)
+  d = diag(X)
+  for (i,di) in enumerate(d)
+    if abs(di) > eps(eltype(d))
+      d[i] = 1 / di
+    end
+  end
+  Diagonal(d)
 end
 
 function compute_jacobian(feop::ParamOperator,s::AbstractSnapshots)

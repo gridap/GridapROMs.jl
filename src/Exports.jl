@@ -98,8 +98,9 @@ using GridapROMs.Extensions: ⊕; export ⊕
 @publish RBSteady PODReduction
 @publish RBSteady TTSVDReduction
 @publish RBSteady SupremizerReduction
-@publish RBSteady DEIMHyperReduction
+@publish RBSteady PetrovGalerkinReduction
 @publish RBSteady AdaptiveReduction
+@publish RBSteady LSPG
 
 @publish RBSteady ROMSolver
 @publish RBSteady RBSolver
@@ -153,6 +154,8 @@ using GridapROMs.Extensions: ⊕; export ⊕
 
 @publish RBTransient TransientReduction
 @publish RBTransient TimeMarchingReduction
+@publish RBTransient TransientPetrovGalerkinReduction
+@publish RBTransient PetrovTimeDerivative
 @publish RBTransient TransientHyperReduction
 @publish RBTransient TransientProjection
 @publish RBTransient TransientROMOperator

@@ -358,6 +358,12 @@ function PetrovGalerkinReduction(reduction::Reduction;strategy=LSPG())
   PetrovGalerkinReduction(reduction,strategy)
 end
 
+function PetrovGalerkinReduction(reduction::SupremizerReduction;kwargs...)
+  @warn "No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
+  of the reduced problem is already achieved. The supremizer enrichment will be ignored"
+  PetrovGalerkinReduction(get_reduction(reduction);kwargs...)
+end
+
 function PetrovGalerkinReduction(args...;strategy=LSPG(),kwargs...)
   reduction = Reduction(args...;kwargs...)
   PetrovGalerkinReduction(reduction,strategy)

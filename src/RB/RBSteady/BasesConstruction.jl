@@ -341,9 +341,10 @@ Gram-Schmidt orthogonalization for a matrix `A` under a Euclidean norm. A
 (positive definite) sparse matrix `X` representing an inner product on the row space
 of `A` can be provided to make the result orthogonal under a different norm
 """
-function gram_schmidt(A::AbstractMatrix,args...;tol=1e-10)
+function gram_schmidt(A::AbstractMatrix,args...;tol=1e-10,maxrank=typemax(Int))
   Q,R, = _pivoted_qr!(A,args...)
   rank = something(findlast(abs.(diag(R)) .> tol),0)
+  rank = min(rank,maxrank)
   Qr = _truncate_col!(Q,rank)
   return Qr
 end
@@ -584,8 +585,11 @@ function _pivoted_qr!(A::AbstractMatrix,X::AbstractMatrix)
   XA = X*A
   p = collect(1:n)
   R = zeros(T,n,n)
-  colnorms2 = [real(dot(view(A,:,j),view(XA,:,j))) for j in 1:n]
-  @views for j in 1:min(m,n)
+  colnorms2 = zeros(real(T),n)
+  @inbounds @views for j in 1:n
+    colnorms2[j] = real(dot(A[:,j],XA[:,j]))
+  end
+  @inbounds @views for j in 1:min(m,n)
     j′ = argmax(colnorms2[j:n]) + j - 1
     if j′ != j
       _swapcols!(p,colnorms2,j,j′)
