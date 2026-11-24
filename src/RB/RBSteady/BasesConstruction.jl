@@ -25,6 +25,10 @@ function reduction(red::TTSVDReduction,A::AbstractArray,args...)
   return cores
 end
 
+function reduction(red::PetrovGalerkinReduction,A::AbstractArray,args...)
+  reduction(get_reduction(red),A,args...)
+end
+
 """
     tpod(red_style::ReductionStyle,A::AbstractMatrix) -> AbstractMatrix
     tpod(red_style::ReductionStyle,A::AbstractMatrix,X::MatrixOrTensor) -> AbstractMatrix

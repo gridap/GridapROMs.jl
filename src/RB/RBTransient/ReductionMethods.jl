@@ -136,8 +136,8 @@ function TransientReduction(coupling::AssembleOperator,args...;supr_tol=1e-2,kwa
   SupremizerReduction(reduction,coupling,supr_tol)
 end
 
-struct PetrovTimeDerivative{N} <: PGStrategy 
-  combination::CombinationOrder{N}
+struct PetrovTimeDerivative{A,N} <: PGStrategy
+  combination::CombinationOrder{A,N}
 end
 
 struct TransientPetrovGalerkinReduction{S,A,B,R<:TransientReduction{A,B}} <: TransientReduction{A,B}
@@ -151,7 +151,7 @@ end
 
 const TransientLSPGReduction{A,B,R<:TransientReduction{A,B}} = TransientPetrovGalerkinReduction{LSPG,A,B,R}
 
-const TransientTDPGReduction{N,A,B,R<:TransientReduction{A,B}} = TransientPetrovGalerkinReduction{PetrovTimeDerivative{N},A,B,R}
+const TransientTDPGReduction{A,B,R<:TransientReduction{A,B}} = TransientPetrovGalerkinReduction{<:PetrovTimeDerivative,A,B,R}
 
 RBSteady.get_reduction(r::TransientPetrovGalerkinReduction) = r.reduction
 RBSteady.ReductionStyle(r::TransientPetrovGalerkinReduction) = ReductionStyle(r.reduction)

@@ -13,7 +13,8 @@ end
 
 function RBSteady.reduced_spaces(red::TransientTDPGReduction,feop::ParamOperator,s::AbstractSnapshots)
   trial_basis = reduced_basis(red,feop,s)
-  test_basis = discrete_time_derivative(red,trial_basis)
+  us0 = get_initial_param_data(s)
+  test_basis = discrete_time_derivative(trial_basis,red.strategy.combination,us0)
   reduced_trial = reduced_subspace(get_trial(feop),trial_basis)
   reduced_test = reduced_subspace(get_test(feop),test_basis)
   return reduced_trial,reduced_test
@@ -54,13 +55,17 @@ function space_inv_project(r::RBSpace,a::RBParamVector)
 end
 
 function RBSteady.lspg(a::TransientProjection,J::AbstractMatrix)
-  #TODO
+  proj_space = get_projection_space(a)
+  basis_time = get_basis_time(a)
+  ja_space = lspg(proj_space,J)
+  return TransientProjection(ja_space,basis_time)
 end
 
-function RBSteady.compute_jacobian(feop::ODEParamOperator,s::AbstractSnapshots)
+function RBSteady.compute_jacobian(feop::ODEParamOperator{LinearParamODE},s::AbstractSnapshots)
   r = get_realisation(s)
   x = get_param_data(s)
-  x0 = get_initial_param_data(s)
-  ws = ntuple(_ -> 1,Val(get_order(feop)+1))
-  jacobian(feop,r,x,ws,x0)
+  order = get_order(feop)
+  us = ntuple(_ -> x,Val(order+1))
+  ws = ntuple(_ -> 1,Val(order+1))
+  jacobian(feop,r,us,ws)
 end

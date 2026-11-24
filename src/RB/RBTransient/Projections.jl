@@ -133,6 +133,14 @@ const KroneckerProjection{A<:Projection} = TransientProjection{A,<:AbstractMatri
 
 KroneckerProjection(args...) = TransientProjection(args...)
 
+function RBSteady.Projection(red::TransientPetrovGalerkinReduction,s::TransientSnapshots,args...)
+  Projection(get_reduction(red),s,args...)
+end
+
+function RBSteady.projection(red::TransientPetrovGalerkinReduction,s::TransientSnapshots,args...)
+  projection(get_reduction(red),s,args...)
+end
+
 function RBSteady.Projection(red::KroneckerReduction,s::TransientSnapshots,args...)
   basis_space,basis_time = tucker(red.reductions,s,args...)
   projection_space = GenericProjection(basis_space,get_dof_map(s))
@@ -639,9 +647,15 @@ end
 
 # time derivatives
 
-function discrete_time_derivative(a::AbstractMatrix,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
+function discrete_time_derivative(
+  a::AbstractMatrix,
+  c::CombinationOrder{<:TimeCombination,K},
+  us0::NTuple{N,AbstractVector}
+  ) where {K,N}
+
   b = ConsecutiveParamArray(a')
-  time_combination(c,b,us0)
+  usx = time_combination(c,b,us0)
+  return get_all_data(usx[K])'
 end
 
 function discrete_time_derivative(a::TransientProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N

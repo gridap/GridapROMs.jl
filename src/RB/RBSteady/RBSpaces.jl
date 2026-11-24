@@ -272,14 +272,15 @@ end
 # LSPG
 
 function lspg(a::Projection,J::AbstractMatrix)
-  ja = gram_schmidt(J*a)
-  Projection(ja)
+  ja = gram_schmidt(J*get_basis(a))
+  GenericProjection(ja,get_dof_map(a))
 end
 
 function lspg(a::NormedProjection,J::AbstractMatrix)
   X = get_norm_matrix(a)
-  ja = gram_schmidt(J*a,X)
-  Projection(ja,X)
+  ja = gram_schmidt(J*get_basis(a),X)
+  proj = GenericProjection(ja,get_dof_map(a))
+  NormedProjection(proj,X)
 end
 
 function lspg(a::BlockProjection,J::AbstractMatrix)

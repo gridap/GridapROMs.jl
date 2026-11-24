@@ -209,6 +209,29 @@ function recast(a::AbstractMatrix,A::SparseMatrixCSC)
   ConsecutiveParamSparseMatrixCSC(A.m,A.n,A.colptr,A.rowval,a)
 end
 
+function Base.:*(A::ConsecutiveParamSparseMatrixCSC,x::AbstractMatrix)
+  @check size(x,1) == A.n
+  np = param_length(A)
+  nb = size(x,2)
+  data = get_all_data(A)
+  T = promote_type(eltype(data),eltype(x))
+  Y = zeros(T,A.m,nb*np)
+  @inbounds for ip in 1:np
+    coloff = (ip-1)*nb
+    for col in 1:A.n
+      for k in nzrange(A,col)
+        row = A.rowval[k]
+        aval = data[k,ip]
+        iszero(aval) && continue
+        for j in 1:nb
+          Y[row,coloff+j] += aval*x[col,j]
+        end
+      end
+    end
+  end
+  return Y
+end
+
 """
     struct GenericParamSparseMatrixCSC{Tv,Ti<:Integer} <: ParamSparseMatrixCSC{Tv,Ti}
       m::Int64
@@ -466,6 +489,29 @@ end
 function recast(a::AbstractMatrix,A::SparseMatrixCSR{Bi}) where Bi
   @check size(a,1) == nnz(A)
   ConsecutiveParamSparseMatrixCSR{Bi}(A.m,A.n,A.rowptr,A.colval,a)
+end
+
+function Base.:*(A::ConsecutiveParamSparseMatrixCSR,x::AbstractMatrix)
+  @check size(x,1) == A.n
+  np = param_length(A)
+  nb = size(x,2)
+  data = get_all_data(A)
+  T = promote_type(eltype(data),eltype(x))
+  Y = zeros(T,A.m,nb*np)
+  @inbounds for ip in 1:np
+    coloff = (ip-1)*nb
+    for row in 1:A.m
+      for k in nzrange(A,row)
+        col = A.colval[k]
+        aval = data[k,ip]
+        iszero(aval) && continue
+        for j in 1:nb
+          Y[row,coloff+j] += aval*x[col,j]
+        end
+      end
+    end
+  end
+  return Y
 end
 
 """
