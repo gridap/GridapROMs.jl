@@ -341,10 +341,9 @@ Gram-Schmidt orthogonalization for a matrix `A` under a Euclidean norm. A
 (positive definite) sparse matrix `X` representing an inner product on the row space
 of `A` can be provided to make the result orthogonal under a different norm
 """
-function gram_schmidt(A::AbstractMatrix,args...;tol=1e-10,maxrank=typemax(Int))
+function gram_schmidt(A::AbstractMatrix,args...;tol=1e-10)
   Q,R, = _pivoted_qr!(A,args...)
   rank = something(findlast(abs.(diag(R)) .> tol),0)
-  rank = min(rank,maxrank)
   Qr = _truncate_col!(Q,rank)
   return Qr
 end
@@ -420,40 +419,6 @@ function symmetrise!(A::BlockMatrix;atol=1e-12,rtol=1e-8)
 
   return true
 end
-
-# """
-#     complete_to_rank(Q::AbstractMatrix,maxrank::Integer) -> AbstractMatrix
-
-# Completes an orthonormal (Euclidean) basis `Q` with fewer than `maxrank` columns
-# by appending orthonormalized canonical basis vectors, until `maxrank` columns are
-# reached. The existing columns of `Q` are left untouched. Used by [`lspg`](@ref)
-# to keep the test and trial reduced spaces the same size when the test-basis
-# candidates are rank-deficient
-# """
-# function complete_to_rank(Q::AbstractMatrix,maxrank::Integer)
-#   m,r = size(Q)
-#   r >= maxrank && return Q
-#   T = eltype(Q)
-#   Qc = zeros(T,m,maxrank)
-#   Qc[:,1:r] .= Q
-#   k = r
-#   i = 1
-#   while k < maxrank && i <= m
-#     e = zeros(T,m)
-#     e[i] = one(T)
-#     @views for j in 1:k
-#       e .-= dot(Qc[:,j],e).*Qc[:,j]
-#     end
-#     nrm = norm(e)
-#     if nrm > 1e-10
-#       k += 1
-#       Qc[:,k] .= e./nrm
-#     end
-#     i += 1
-#   end
-#   @check k == maxrank "Could not complete the basis to the requested rank $maxrank, only reached $k"
-#   return Qc
-# end
 
 _truncate_col!(A,rank) = _truncate_col!(Matrix(A),rank)
 

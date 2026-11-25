@@ -273,66 +273,22 @@ end
     lspg(a::Projection,J::AbstractMatrix) -> Projection
 
 Builds the LSPG test [`Projection`](@ref) for a trial `Projection` `a`, given a
-representative Jacobian `J` (see [`compute_jacobian`](@ref)). Dispatches on the type
-of `a` to apply the preconditioned-supremizer construction (see [`LSPG`](@ref)) to
-`NormedProjection`s (and `BlockProjection`s thereof), field-by-field for `BlockProjection`s
+representative Jacobian `J` (see [`compute_jacobian`](@ref)).
 """
 function lspg(a::Projection,J::AbstractMatrix)
-  maxrank = num_reduced_dofs(a)
-  Ja = J*get_basis(a)
-  ja = gram_schmidt(Ja;maxrank)
-  # ja = complete_to_rank(ja,maxrank)
-  GenericProjection(ja,get_dof_map(a))
-end
-
-function lspg(a::NormedProjection,J::AbstractMatrix)
   X = get_norm_matrix(a)
   P = lspg_prec(X)
-  maxrank = num_reduced_dofs(a)
   PJa = supremizers(P,J,get_basis(a))
-  pja = gram_schmidt(PJa;maxrank)
-  # pja = complete_to_rank(pja,maxrank)
-  proj = GenericProjection(pja,get_dof_map(a))
-  NormedProjection(proj,X)
+  GenericProjection(PJa,get_dof_map(a))
 end
 
 function lspg(a::BlockProjection,J::AbstractMatrix)
   Jblocks = blocks(J)
-  array = map(1:blocksize(J,1)) do i
-    local Jai = nothing
-    maxrank = num_reduced_dofs(a[i])
-    for j in 1:blocksize(J,2)
-      Jaij = Jblocks[i,j]*get_basis(a[j])
-      if isa(Jai,Nothing)
-        Jai = gram_schmidt(Jaij;maxrank)
-      else
-        Jai = gram_schmidt(hcat(Jai,Jaij);maxrank)
-      end
-    end
-    # Jai = complete_to_rank(Jai,maxrank)
-    GenericProjection(Jai,get_dof_map(a[i]))
-  end
-  BlockProjection(array)
-end
-
-function lspg(a::BlockProjection{<:NormedProjection},J::AbstractMatrix)
-  Jblocks = blocks(J)
-  array = map(1:blocksize(J,1)) do i
-    local PJai = nothing
+  array = map(Iterators.product(axes(Jblocks)...)) do (i,j)
     X = get_norm_matrix(a[i])
     P = lspg_prec(X)
-    maxrank = num_reduced_dofs(a[i])
-    for j in 1:blocksize(J,2)
-      PJaij = supremizers(P,Jblocks[i,j],get_basis(a[j]))
-      if isa(PJai,Nothing)
-        PJai = gram_schmidt(PJaij;maxrank)
-      else
-        PJai = gram_schmidt(hcat(PJai,PJaij);maxrank)
-      end
-    end
-    # PJai = complete_to_rank(PJai,maxrank)
-    proj = GenericProjection(PJai,get_dof_map(a[i]))
-    NormedProjection(proj,X)
+    PJaij = supremizers(P,Jblocks[i,j],get_basis(a[j]))
+    GenericProjection(PJaij,get_dof_map(a[i]))
   end
   BlockProjection(array)
 end

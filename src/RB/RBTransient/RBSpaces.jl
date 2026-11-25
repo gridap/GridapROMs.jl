@@ -59,18 +59,23 @@ function space_inv_project(r::RBSpace,a::RBParamVector)
 end
 
 function RBSteady.lspg(a::TransientProjection,J::AbstractMatrix)
-  proj_space = get_projection_space(a)
-  basis_time = get_basis_time(a)
-  ja_space = lspg(proj_space,J)
-  return TransientProjection(ja_space,basis_time)
+  X = get_norm_matrix(a)
+  P = lspg_prec(X)
+  PJas,PJat = space_time_supremizers(P,J,a)
+  proj_space = GenericProjection(PJas,get_dof_map(a))
+  return TransientProjection(proj_space,PJat)
 end
 
-function RBSteady.lspg(a::BlockProjection{<:TransientProjection},J::AbstractMatrix)
-  proj_space = BlockProjection(map(get_projection_space,a.array))
-  basis_times = map(get_basis_time,a.array)
-  ja_space = lspg(proj_space,J)
-  array = map(TransientProjection,ja_space.array,basis_times)
-  return BlockProjection(array)
+function RBSteady.lspg(a::BlockProjection,J::AbstractMatrix)
+  Jblocks = blocks(J)
+  array = map(Iterators.product(axes(Jblocks)...)) do (i,j)
+    X = get_norm_matrix(a[i])
+    P = lspg_prec(X)
+    PJaijs,PJaijt = space_time_supremizers(P,Jblocks[i,j],a[j])
+    proj_space = GenericProjection(PJaijs,get_dof_map(a[i]))
+    TransientProjection(proj_space,PJaijt)
+  end
+  BlockProjection(array)
 end
 
 function RBSteady.compute_jacobian(feop::ODEParamOperator{LinearParamODE},s::AbstractSnapshots)
@@ -80,4 +85,13 @@ function RBSteady.compute_jacobian(feop::ODEParamOperator{LinearParamODE},s::Abs
   us = ntuple(_ -> x,Val(order+1))
   ws = ntuple(_ -> 1,Val(order+1))
   jacobian(feop,r,us,ws)
+end
+
+function space_time_supremizers(P,J,a::TransientProjection)
+  Φs = get_basis_space(a)
+  Φt = get_basis_time(a)
+  Φ = kron(vec(Φt),Φs) # Nh x Nt*n
+  PJa = supremizers(P,J,Φ) # Nh x Nt*n
+  reductions = fill(Reduction(1e-12),2) # we want to make this exact
+  tucker(reductions,PJa)
 end
