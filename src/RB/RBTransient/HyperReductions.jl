@@ -6,33 +6,28 @@ function RBSteady.HRProjection(red::TransientHyperReduction,s,trian,trial,test)
 end
 
 function RBSteady.HRProjection(red::TransientNoHyperReduction,s,trian,test)
-  T = get_dof_value_type(test)
-  nrows = num_reduced_dofs(test)
-  basis = ReducedProjection(zeros(T,nrows,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  proj_basis = EmptyReducedProjection(test)
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function RBSteady.HRProjection(red::TransientNoHyperReduction,s,trian,trial,test)
-  T = get_dof_value_type(trial)
-  nrows = num_reduced_dofs(test)
-  ncols = num_reduced_dofs(trial)
-  basis = ReducedProjection(zeros(T,nrows,ncols,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  proj_basis = EmptyReducedProjection(trial,test)
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function RBSteady.HRProjection(red::TransientAffineHyperReduction,s,trian,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis)
-  interp = Interpolation(red,trian)
+  interp = EmptyInterpolation(basis)
   return HRProjection(proj_basis,red,interp)
 end
 
 function RBSteady.HRProjection(red::TransientAffineHyperReduction,s,trian,trial,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis,trial,get_time_combination(red))
-  interp = Interpolation(red,trian)
+  interp = EmptyInterpolation(basis)
   return HRProjection(proj_basis,red,interp)
 end
 

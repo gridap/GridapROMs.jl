@@ -281,15 +281,11 @@ function RBSteady.Interpolation(red::NoHyperReduction,trian::DistributedTriangul
   DistributedInterpolation(interps)
 end
 
-for T in (:AbstractDistributedProjection,:DistributedTriangulation)
-  @eval begin
-    function RBSteady.EmptyInterpolation(a::$T)
-      interps = map(local_views(a)) do ai
-        EmptyInterpolation(ai)
-      end
-      DistributedInterpolation(interps)
-    end
+function RBSteady.EmptyInterpolation(a::AbstractDistributedProjection)
+  interps = map(local_views(a)) do ai
+    EmptyInterpolation(ai)
   end
+  DistributedInterpolation(interps)
 end
 
 function RBSteady.GreedyInterpolation(interp,domain::DistributedIntegrationDomain)

@@ -332,6 +332,11 @@ Subtypes:
 """
 abstract type ReducedProjection{A<:AbstractArray} <: Projection end
 
+function union_bases(a::ReducedProjection,b::ReducedProjection)
+  ab = get_basis(a) + get_basis(b)
+  ReducedProjection(ab)
+end
+
 """
     const ReducedVecProjection = ReducedProjection{<:AbstractMatrix}
 
@@ -703,6 +708,8 @@ function num_reduced_dofs(a::BlockProjection)
   return dofs
 end
 
+isnull(a::BlockProjection) = all(isnull,a.array)
+
 for f in (:allocate_in_domain,:allocate_in_range)
   @eval begin
     function Algebra.$f(a::BlockProjection)
@@ -745,6 +752,19 @@ function galerkin_projection(proj_left::BlockProjection{A,1},a::BlockProjection{
   return BlockProjection(block_cache)
 end
 
+function galerkin_projection(proj_left::BlockProjection{A,2},a::BlockProjection{B,1}) where {A,B}
+  @check size(proj_left,2) == size(a,1)
+  block_cache = Vector{Projection}(undef,size(proj_left,1))
+  for i in axes(proj_left,1), j in axes(proj_left,2)
+    if isdefined(block_cache,i)
+      block_cache[i] += galerkin_projection(proj_left[i,j],a[j])
+    else
+      block_cache[i] = galerkin_projection(proj_left[i,j],a[j])
+    end
+  end
+  return BlockProjection(block_cache)
+end
+
 function galerkin_projection(
   proj_left::BlockProjection{A,1},
   a::BlockProjection{B,2},
@@ -757,6 +777,26 @@ function galerkin_projection(
   block_cache = Matrix{Projection}(undef,size(a))
   for i in axes(a,1), j in axes(a,2)
     block_cache[i,j] = galerkin_projection(proj_left[i],a[i,j],proj_right[j],args...)
+  end
+  return BlockProjection(block_cache)
+end
+
+function galerkin_projection(
+  proj_left::BlockProjection{A,2},
+  a::BlockProjection{B,2},
+  proj_right::BlockProjection{A,1},
+  args...
+  ) where {A,B}
+
+  @check size(proj_left,2) == size(a,1)
+  @check length(proj_right) == size(a,2)
+  block_cache = Matrix{Projection}(undef,size(a))
+  for i in axes(proj_left,1), j in axes(proj_left,2), k in axes(proj_right,1)
+    if isdefined(block_cache,i,k)
+      block_cache[i,k] += galerkin_projection(proj_left[i,j],a[j,k],proj_right[k],args...)
+    else
+      block_cache[i,k] = galerkin_projection(proj_left[i,j],a[j,k],proj_right[k],args...)
+    end
   end
   return BlockProjection(block_cache)
 end

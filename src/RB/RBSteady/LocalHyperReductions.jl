@@ -109,20 +109,3 @@ function reduced_form(lred::LocalReduction,s,trian,trial,test)
 
   return LocalHRProjection(hr,(ks,kr))
 end
-
-function reduced_form(lred::LocalReduction,s::BlockSnapshots,trian,test)
-  @check length(s) == length(test)
-  hyper_reds = map(eachindex(s)) do i
-    reduced_form(lred,s[i],trian,test[i])
-  end
-  return BlockHRProjection(hyper_reds)
-end
-
-function reduced_form(lred::LocalReduction,s::BlockSnapshots,trian,trial,test)
-  @check size(s,1) == length(test)
-  @check size(s,2) == length(trial)
-  hyper_reds = map(Iterators.product(axes(s)...)) do (i,j)
-    reduced_form(lred,s[i,j],trian,trial[j],test[i])
-  end
-  BlockHRProjection(hyper_reds)
-end

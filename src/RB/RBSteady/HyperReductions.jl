@@ -151,21 +151,43 @@ get_interpolation(a::GenericHRProjection) = a.interpolation
 
 # empty cases
 
-function EmptyHRProjection(red::Reduction,s,trian,test)
+function EmptyReducedProjection(test::RBSpace)
   T = get_dof_value_type(test)
   nrows = num_reduced_dofs(test)
-  basis = ReducedProjection(zeros(T,nrows,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  ReducedProjection(zeros(T,nrows,1))
+end
+
+function EmptyReducedProjection(test::MultiFieldRBSpace)
+  array = map(test) do test
+    EmptyReducedProjection(test)
+  end
+  BlockProjection(array)
+end
+
+function EmptyReducedProjection(trial::RBSpace,test::RBSpace)
+  T = get_dof_value_type(test)
+  nrows = num_reduced_dofs(test)
+  ncols = num_reduced_dofs(trial)
+  ReducedProjection(zeros(T,nrows,ncols,1))
+end
+
+function EmptyReducedProjection(trial::MultiFieldRBSpace,test::MultiFieldRBSpace)
+  array = map(trial,test) do trial,test
+    EmptyReducedProjection(trial,test)
+  end
+  BlockProjection(array)
+end
+
+function EmptyHRProjection(red::Reduction,s,trian,test)
+  proj_basis = EmptyReducedProjection(test) 
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function EmptyHRProjection(red::Reduction,s,trian,trial,test)
-  T = get_dof_value_type(trial)
-  nrows = num_reduced_dofs(test)
-  ncols = num_reduced_dofs(trial)
-  basis = ReducedProjection(zeros(T,nrows,ncols,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  proj_basis = EmptyReducedProjection(trial,test) 
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function HRProjection(red::Reduction,s,trian,test)
@@ -183,33 +205,28 @@ function HRProjection(red::Reduction,s,trian,trial,test)
 end
 
 function HRProjection(red::NoHyperReduction,s,trian,test)
-  T = get_dof_value_type(test)
-  nrows = num_reduced_dofs(test)
-  basis = ReducedProjection(zeros(T,nrows,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  proj_basis = EmptyReducedProjection(test) 
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function HRProjection(red::NoHyperReduction,s,trian,trial,test)
-  T = get_dof_value_type(trial)
-  nrows = num_reduced_dofs(test)
-  ncols = num_reduced_dofs(trial)
-  basis = ReducedProjection(zeros(T,nrows,ncols,1))
-  interp = Interpolation(red,trian)
-  return HRProjection(basis,red,interp)
+  proj_basis = EmptyReducedProjection(trial,test)
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
 end
 
 function HRProjection(red::AffineHyperReduction,s,trian,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis)
-  interp = Interpolation(red,trian)
+  interp = EmptyInterpolation(basis)
   return HRProjection(proj_basis,red,interp)
 end
 
 function HRProjection(red::AffineHyperReduction,s,trian,trial,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis,trial)
-  interp = Interpolation(red,trian)
+  interp = EmptyInterpolation(basis)
   return HRProjection(proj_basis,red,interp)
 end
 
@@ -472,6 +489,13 @@ struct BlockHRProjection{A<:HyperReduction,B<:Projection,T<:HRProjection{A,B},N}
   array::Array{T,N}
 end
 
+function HRProjection(basis::BlockProjection,style::HyperReduction,interp::BlockInterpolation)
+  array = map(basis,interp) do basis,interp
+    HRProjection(basis,style,interp)
+  end
+  BlockHRProjection(array)
+end
+
 Base.ndims(a::BlockHRProjection) = ndims(a.array)
 Base.size(a::BlockHRProjection,args...) = size(a.array,args...)
 Base.axes(a::BlockHRProjection,args...) = axes(a.array,args...)
@@ -560,23 +584,6 @@ end
 
 function allocate_hyper_reduction(a::BlockHRProjection)
   map(allocate_hyper_reduction,a.array) |> mortar
-end
-
-function reduced_form(red::Reduction,s::BlockSnapshots,trian,test)
-  @check length(s) == length(test)
-  hyper_reds = map(eachindex(s)) do i
-    reduced_form(red,s[i],trian,test[i])
-  end
-  BlockHRProjection(hyper_reds)
-end
-
-function reduced_form(red::Reduction,s::BlockSnapshots,trian,trial,test)
-  @check size(s,1) == length(test)
-  @check size(s,2) == length(trial)
-  hyper_reds = map(Iterators.product(axes(s)...)) do (i,j)
-    reduced_form(red,s[i,j],trian,trial[j],test[i])
-  end
-  BlockHRProjection(hyper_reds)
 end
 
 # utils

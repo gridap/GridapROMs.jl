@@ -315,6 +315,29 @@ end
 
 # multi field
 
+for T in (:TransientDEIMHyperReduction,:TransientSOPTHyperReduction)
+  @eval begin
+    function RBSteady.GreedyInterpolation(red::$T,a::BlockProjection,trian,test)
+      array = map(axes(a.array,1)) do i
+        GreedyInterpolation(red,a.array[i],trian,test[i])
+      end
+      BlockInterpolation(array)
+    end
+
+    function RBSteady.GreedyInterpolation(red::$T,a::BlockProjection,trian,trial,test)
+      array = map(Iterators.product(axes(a.array)...)) do (i,j)
+        GreedyInterpolation(red,a.array[i,j],trian,trial[j],test[i])
+      end
+      BlockInterpolation(array)
+    end
+  end
+end
+
+function RBSteady.Interpolation(red::TransientRBFHyperReduction,a::BlockProjection,args...)
+  array = map(x -> Interpolation(red,x,args...),a.array)
+  BlockInterpolation(array)
+end
+
 function get_interpolation_style(a::BlockInterpolation)
   i = findfirst(itp -> itp isa TransientInterpolation,a.interp)
   isnothing(i) ? KroneckerStyle() : get_interpolation_style(a.interp[i])

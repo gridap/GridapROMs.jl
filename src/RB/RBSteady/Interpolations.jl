@@ -31,10 +31,6 @@ struct EmptyInterpolation <: Interpolation end
 
 EmptyInterpolation(args...) = EmptyInterpolation()
 
-function Interpolation(red::HyperReduction,args...)
-  EmptyInterpolation(args...)
-end
-
 # EIM interpolation
 
 """
@@ -233,6 +229,34 @@ function _inds_at_domain(dof_map::AbstractDofMap,rows)
 end
 
 # multi field
+
+function EmptyInterpolation(a::BlockProjection)
+  array = map(EmptyInterpolation,a.array)
+  BlockInterpolation(array)
+end
+
+for T in (:DEIMHyperReduction,:SOPTHyperReduction)
+  @eval begin
+    function GreedyInterpolation(red::$T,a::BlockProjection,trian,test)
+      array = map(axes(a.array,1)) do i
+        GreedyInterpolation(red,a.array[i],trian,test[i])
+      end
+      BlockInterpolation(array)
+    end
+
+    function GreedyInterpolation(red::$T,a::BlockProjection,trian,trial,test)
+      array = map(Iterators.product(axes(a.array)...)) do (i,j)
+        GreedyInterpolation(red,a.array[i,j],trian,trial[j],test[i])
+      end
+      BlockInterpolation(array)
+    end
+  end
+end
+
+function Interpolation(red::RBFHyperReduction,a::BlockProjection,args...)
+  array = map(x -> Interpolation(red,x,args...),a.array)
+  BlockInterpolation(array)
+end
 
 """
     struct BlockInterpolation{I<:Interpolation,N} <: Interpolation
