@@ -172,8 +172,8 @@ function EmptyReducedProjection(trial::RBSpace,test::RBSpace)
 end
 
 function EmptyReducedProjection(trial::MultiFieldRBSpace,test::MultiFieldRBSpace)
-  array = map(trial,test) do trial,test
-    EmptyReducedProjection(trial,test)
+  array = map(Iterators.product(1:num_fields(test),1:num_fields(trial))) do (i,j)
+    EmptyReducedProjection(trial[j],test[i])
   end
   BlockProjection(array)
 end
@@ -490,9 +490,8 @@ struct BlockHRProjection{A<:HyperReduction,B<:Projection,T<:HRProjection{A,B},N}
 end
 
 function HRProjection(basis::BlockProjection,style::HyperReduction,interp::BlockInterpolation)
-  array = map(basis,interp) do basis,interp
-    HRProjection(basis,style,interp)
-  end
+  @check size(basis) == size(interp)
+  array = map((b,i) -> HRProjection(b,style,i), basis.array, interp.interp)
   BlockHRProjection(array)
 end
 

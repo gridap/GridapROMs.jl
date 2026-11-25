@@ -333,8 +333,9 @@ for T in (:TransientDEIMHyperReduction,:TransientSOPTHyperReduction)
   end
 end
 
-function RBSteady.Interpolation(red::TransientRBFHyperReduction,a::BlockProjection,args...)
-  array = map(x -> Interpolation(red,x,args...),a.array)
+function RBSteady.RBFInterpolation(red::TransientRBFHyperReduction,a::BlockProjection,s::BlockSnapshots)
+  @check size(a) == size(s)
+  array = map((ai,si) -> RBFInterpolation(red,ai,si),a.array,s.array)
   BlockInterpolation(array)
 end
 

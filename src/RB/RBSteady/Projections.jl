@@ -12,7 +12,6 @@ Subtypes:
 - [`TTSVDProjection`](@ref)
 - [`NormedProjection`](@ref)
 - [`BlockProjection`](@ref)
-- [`InvProjection`](@ref)
 - [`ReducedProjection`](@ref)
 - [`HRProjection`](@ref)
 """
@@ -190,7 +189,7 @@ end
     galerkin_projection(a::Projection,b::Projection) -> ReducedProjection
     galerkin_projection(a::Projection,b::Projection,c::Projection,args...) -> ReducedProjection
 
-(Petrov) Galerkin projection of a projection map `b` onto the subspace `a` (row
+Galerkin projection of a projection map `b` onto the subspace `a` (row
 projection) and, if applicable, onto the subspace `c` (column projection)
 """
 function galerkin_projection(a::Projection,b::Projection)
@@ -301,24 +300,6 @@ function Projection(red::Reduction,s::AbstractArray,args...)
   ŝ = reduction(red,s,args...)
   Projection(ŝ,s)
 end
-
-"""
-    struct InvProjection{A<:Projection} <: Projection
-      projection::A
-    end
-
-Represents the inverse map of a [`Projection`](@ref) `projection`
-"""
-struct InvProjection{A<:Projection} <: Projection
-  projection::A
-end
-
-Base.adjoint(a::Projection) = InvProjection(a)
-
-get_basis(a::InvProjection) = adjoint(get_basis(a.projection))
-num_fe_dofs(a::InvProjection) = num_reduced_dofs(a.projection)
-num_reduced_dofs(a::InvProjection) = num_fe_dofs(a.projection)
-get_norm_matrix(a::InvProjection) = get_norm_matrix(a.projection)
 
 """
     abstract type ReducedProjection{A<:AbstractArray} <: Projection end
@@ -752,19 +733,6 @@ function galerkin_projection(proj_left::BlockProjection{A,1},a::BlockProjection{
   return BlockProjection(block_cache)
 end
 
-function galerkin_projection(proj_left::BlockProjection{A,2},a::BlockProjection{B,1}) where {A,B}
-  @check size(proj_left,2) == size(a,1)
-  block_cache = Vector{Projection}(undef,size(proj_left,1))
-  for i in axes(proj_left,1), j in axes(proj_left,2)
-    if isdefined(block_cache,i)
-      block_cache[i] += galerkin_projection(proj_left[i,j],a[j])
-    else
-      block_cache[i] = galerkin_projection(proj_left[i,j],a[j])
-    end
-  end
-  return BlockProjection(block_cache)
-end
-
 function galerkin_projection(
   proj_left::BlockProjection{A,1},
   a::BlockProjection{B,2},
@@ -777,26 +745,6 @@ function galerkin_projection(
   block_cache = Matrix{Projection}(undef,size(a))
   for i in axes(a,1), j in axes(a,2)
     block_cache[i,j] = galerkin_projection(proj_left[i],a[i,j],proj_right[j],args...)
-  end
-  return BlockProjection(block_cache)
-end
-
-function galerkin_projection(
-  proj_left::BlockProjection{A,2},
-  a::BlockProjection{B,2},
-  proj_right::BlockProjection{A,1},
-  args...
-  ) where {A,B}
-
-  @check size(proj_left,2) == size(a,1)
-  @check length(proj_right) == size(a,2)
-  block_cache = Matrix{Projection}(undef,size(a))
-  for i in axes(proj_left,1), j in axes(proj_left,2), k in axes(proj_right,1)
-    if isdefined(block_cache,i,k)
-      block_cache[i,k] += galerkin_projection(proj_left[i,j],a[j,k],proj_right[k],args...)
-    else
-      block_cache[i,k] = galerkin_projection(proj_left[i,j],a[j,k],proj_right[k],args...)
-    end
   end
   return BlockProjection(block_cache)
 end
