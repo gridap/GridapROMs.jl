@@ -346,9 +346,37 @@ function Reduction(coupling::AssembleOperator,args...;kwargs...)
   SupremizerReduction(coupling,args...;kwargs...)
 end
 
+"""
+    abstract type PGStrategy end
+
+Strategy for building the test space of a [`PetrovGalerkinReduction`](@ref). Subtypes:
+
+- [`LSPG`](@ref)
+- `PetrovTimeDerivative` (transient only)
+"""
 abstract type PGStrategy end
+
+"""
+    struct LSPG <: PGStrategy end
+
+Least-squares Petrov-Galerkin strategy: the test basis is an offline, preconditioned
+approximation of `X⁻¹ * J * Φ`, where `Φ` is the trial basis, `J` a representative
+Jacobian, and `X` the energy norm (approximated by a cheap diagonal preconditioner,
+see `lspg_prec`), instead of an online Jacobian evaluation and an exact inversion of `X`
+"""
 struct LSPG <: PGStrategy end
 
+"""
+    struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
+      reduction::R
+      strategy::S
+    end
+
+A `Reduction` whose test space is built from the trial `reduction` according to a
+[`PGStrategy`](@ref) `strategy` (`LSPG` by default), guaranteeing inf-sup stability of
+the reduced problem without supremizer enrichment. Building one from a
+`SupremizerReduction` drops the enrichment (with a warning), since it is no longer needed
+"""
 struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
   reduction::R
   strategy::S

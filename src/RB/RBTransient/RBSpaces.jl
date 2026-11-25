@@ -65,6 +65,14 @@ function RBSteady.lspg(a::TransientProjection,J::AbstractMatrix)
   return TransientProjection(ja_space,basis_time)
 end
 
+function RBSteady.lspg(a::BlockProjection{<:TransientProjection},J::AbstractMatrix)
+  proj_space = BlockProjection(map(get_projection_space,a.array))
+  basis_times = map(get_basis_time,a.array)
+  ja_space = lspg(proj_space,J)
+  array = map(TransientProjection,ja_space.array,basis_times)
+  return BlockProjection(array)
+end
+
 function RBSteady.compute_jacobian(feop::ODEParamOperator{LinearParamODE},s::AbstractSnapshots)
   r = get_realisation(s)
   x = get_param_data(s)

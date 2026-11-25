@@ -97,7 +97,8 @@ function Algebra.allocate_in_range(r::DistributedMultiFieldRBSpace,x̂::Abstract
 end
 
 function RBSteady.lspg_prec(X::PSparseMatrix)
-  #TODO diagonal preconditioner
+  ss = symbolic_setup(JacobiLinearSolver(),X)
+  numerical_setup(ss,X)
 end
 
 # galerkin projections
@@ -687,7 +688,7 @@ function _galerkin_mul!(
 
   @boundscheck @assert PartitionedArrays.matching_own_indices(axes(c,1),axes(a,1))
   @boundscheck @assert PartitionedArrays.matching_own_indices(axes(a,2),axes(b,1))
-  if !PartitionedArrays.matching_ghost_indices(axes(a,2),axes(b,1))
+  if !matching_ghost_indices(axes(a,2),axes(b,1))
     b = change_ghost(b,axes(a,2))
   end
   # Start the exchange

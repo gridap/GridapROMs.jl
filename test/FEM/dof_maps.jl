@@ -3,8 +3,10 @@ module DofMapsTests
 using Test
 using LinearAlgebra
 using SparseArrays
+using BlockArrays
 using Gridap
 using Gridap.FESpaces
+using Gridap.MultiField
 using Gridap.ReferenceFEs
 using GridapROMs
 using GridapROMs.DofMaps
@@ -115,6 +117,44 @@ end
   # indexing through the map should return the right element
   for j in 1:9
     @test dma[j] == data[dm[j]]
+  end
+end
+
+# ─── PermuteBlocksDofMap ───────────────────────────────────────────────────────
+
+@testset "get_dof_map with canonical BlockMultiFieldStyle is not permuted" begin
+  model = CartesianDiscreteModel((0,1,0,1),(3,3))
+  Ω = Triangulation(model)
+  reffe = ReferenceFE(lagrangian,Float64,1)
+  V1 = TestFESpace(Ω,reffe;conformity=:H1)
+  V2 = TestFESpace(Ω,reffe;conformity=:H1)
+  Y = MultiFieldFESpace([V1,V2])
+  dm = get_dof_map(Y)
+  @test !(dm isa PermuteBlocksDofMap)
+end
+
+@testset "permute_blocks reorders a non-canonical BlockMultiFieldStyle" begin
+  model = CartesianDiscreteModel((0,1,0,1),(3,3))
+  Ω = Triangulation(model)
+  reffe = ReferenceFE(lagrangian,Float64,1)
+  V1 = TestFESpace(Ω,reffe;conformity=:H1)
+  V2 = TestFESpace(Ω,reffe;conformity=:H1)
+  V3 = TestFESpace(Ω,reffe;conformity=:H1)
+
+  # group fields (1,3) into block 1, field 2 into block 2, with the fields
+  # reordered inside the concatenation
+  style = BlockMultiFieldStyle(2,(2,1),(1,3,2))
+  Y = MultiFieldFESpace([V1,V2,V3];style)
+  dm = get_dof_map(Y)
+  @test dm isa PermuteBlocksDofMap
+
+  x = zero_free_values(Y)
+  x .= rand(length(x))
+  px = permute_blocks(dm,x)
+  @test px isa BlockVector
+  @test blocklength(px) == 3
+  for i in 1:3
+    @test blocks(px)[i] == restrict_to_field(Y,x,i)
   end
 end
 

@@ -2,13 +2,17 @@ module ParamDataStructuresTests
 
 using Test
 using LinearAlgebra
+using BlockArrays
 using Gridap
 using Gridap.Arrays
 using Gridap.Fields
+using Gridap.FESpaces
+using Gridap.MultiField
 import Gridap.Fields: BroadcastingFieldOpMap
 using GridapROMs
 using GridapROMs.DofMaps
 using GridapROMs.ParamDataStructures
+using GridapROMs.ParamFESpaces
 
 # ─── ParamSpace and Realisation ───────────────────────────────────────────────
 
@@ -170,6 +174,36 @@ end
   @test num_params(s2) == 2
 end
 
+@testset "Snapshots of a block-permuted multi-field space" begin
+  nparams = 3
+  model = CartesianDiscreteModel((0,1,0,1),(8,8))
+  reffe_u = ReferenceFE(lagrangian,VectorValue{2,Float64},2)
+  reffe_p = ReferenceFE(lagrangian,Float64,1)
+  V_u = FESpace(model,reffe_u;conformity=:H1,dirichlet_tags="boundary")
+  V_p = FESpace(model,reffe_p;conformity=:H1)
+  U_u = HomogeneousTrialParamFESpace(V_u,nparams)
+  U_p = HomogeneousTrialParamFESpace(V_p,nparams)
+
+  # merge both fields into a single block: not the canonical BlockMultiFieldStyle
+  style = BlockMultiFieldStyle(1,(2,))
+  Y = MultiFieldFESpace([U_u,U_p];style)
+  dm = get_dof_map(Y)
+  @test dm isa PermuteBlocksDofMap
+
+  data = mortar(map(b -> ConsecutiveParamArray(rand(size(get_all_data(b))...)),blocks(param_zero_free_values(Y))))
+  p = ParamSpace((1.0,2.0,0.5,1.5))
+  r = realisation(p;nparams)
+  s = Snapshots(data,dm,r)
+  @test s isa BlockSnapshots
+  @test size(blocks(s)) == (2,)
+
+  for k in 1:nparams
+    dk = param_getindex(data,k)
+    for i in 1:num_fields(Y)
+      @test param_getindex(get_param_data(blocks(s)[i]),k) ≈ restrict_to_field(Y,dk,i)
+    end
+  end
+end
 
 # ─── GenericParamBlock ────────────────────────────────────────────────────────
 

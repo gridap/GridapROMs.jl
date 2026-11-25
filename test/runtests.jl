@@ -11,6 +11,7 @@ using Test
 @testset "rb steady algorithms" begin include("RBSteady/rb_steady.jl") end
 @testset "steady diagnostics" begin include("RBSteady/diagnostics.jl") end
 @testset "poisson" begin include("RBSteady/poisson.jl") end
+@testset "steady lspg" begin include("RBSteady/lspg.jl") end
 @testset "steady stokes" begin include("RBSteady/stokes.jl") end
 @testset "steady navier-stokes" begin include("RBSteady/navier_stokes.jl") end
 @testset "moving poisson" begin include("RBSteady/moving_poisson.jl") end
@@ -24,6 +25,7 @@ using Test
 @testset "save operator" begin include("RBTransient/save_operator.jl") end
 @testset "first order" begin include("RBTransient/first_order.jl") end
 @testset "second order" begin include("RBTransient/second_order.jl") end
+@testset "transient lspg" begin include("RBTransient/lspg.jl") end
 @testset "heat equation" begin include("RBTransient/heat_equation.jl") end
 @testset "unsteady elasticity" begin include("RBTransient/elasticity.jl") end
 @testset "unsteady stokes" begin include("RBTransient/stokes.jl") end

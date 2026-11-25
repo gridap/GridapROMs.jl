@@ -136,10 +136,33 @@ function TransientReduction(coupling::AssembleOperator,args...;supr_tol=1e-2,kwa
   SupremizerReduction(reduction,coupling,supr_tol)
 end
 
+"""
+    struct PetrovTimeDerivative{A,N} <: PGStrategy
+      combination::CombinationOrder{A,N}
+    end
+
+A [`PGStrategy`](@ref) for transient problems: the test basis is the discrete time
+derivative of the trial basis, obtained by applying `combination` (the
+`TimeCombination` of the time-marching scheme) to it. Intended only for genuinely
+second-order-in-time (oscillatory) problems; using it together with a
+`SupremizerReduction` raises an error, since saddle-point problems requiring
+stabilization (e.g. Stokes, Navier-Stokes) must use [`LSPG`](@ref) or supremizer
+enrichment instead
+"""
 struct PetrovTimeDerivative{A,N} <: PGStrategy
   combination::CombinationOrder{A,N}
 end
 
+"""
+    struct TransientPetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: TransientReduction{A,B}
+      reduction::R
+      strategy::S
+    end
+
+The transient counterpart of `PetrovGalerkinReduction`, built via
+`PetrovGalerkinReduction(reduction::TransientReduction;strategy=...)`. Defaults to
+[`PetrovTimeDerivative`](@ref); pass `strategy=LSPG()` for the least-squares strategy
+"""
 struct TransientPetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: TransientReduction{A,B}
   reduction::R
   strategy::S
@@ -152,9 +175,9 @@ function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strateg
 end
 
 function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strategy::PetrovTimeDerivative)
-  @error "For saddle-point problems requiring stabilization (e.g. Stokes, Navier-Stokes equations) do not 
-  use a Petrov-Galerkin reduction with a PetrovTimeDerivative strategy; either use a LSPG strategy or 
-  the supremizer enrichment."
+  error("For saddle-point problems requiring stabilization (e.g. Stokes, Navier-Stokes equations) do not
+  use a Petrov-Galerkin reduction with a PetrovTimeDerivative strategy; either use a LSPG strategy or
+  the supremizer enrichment.")
 end
 
 function RBSteady.PetrovGalerkinReduction(reduction::TransientReduction;strategy=PetrovTimeDerivative())

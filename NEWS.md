@@ -1,5 +1,58 @@
 # GridapROMs.jl Release Notes
 
+## Release: v0.3.0
+
+### New features
+
+#### Petrov-Galerkin reduction and LSPG
+
+`PetrovGalerkinReduction(reduction;strategy=...)` wraps a state `Reduction` to build
+a test space distinct from the trial space, guaranteeing inf-sup stability without
+supremizer enrichment. Two strategies are available:
+
+- `LSPG()` (Least-Squares Petrov-Galerkin): the test basis is an offline, preconditioned
+  approximation of `X⁻¹ * J * Φ` (`Φ` the trial basis, `J` a representative Jacobian,
+  `X` the energy norm), avoiding both an online Jacobian evaluation and an exact
+  inversion of `X`. The inversion is replaced by a cheap diagonal (Jacobi)
+  preconditioner, `lspg_prec`, available in serial and for distributed `PSparseMatrix`s.
+  Works for steady and transient problems, single- and multi-field.
+- `PetrovTimeDerivative(combination)` (transient only, the default for
+  `PetrovGalerkinReduction` on a `TransientReduction`): the test basis is the discrete
+  time derivative of the trial basis, intended for genuinely second-order-in-time
+  (oscillatory) problems. Combining it with a `SupremizerReduction` now raises an error:
+  saddle-point problems requiring stabilization (Stokes, Navier-Stokes) must use `LSPG`
+  or supremizer enrichment instead.
+
+Building a `PetrovGalerkinReduction` from a `SupremizerReduction` drops the supremizer
+enrichment with a warning, since it is no longer needed once the test space is inf-sup
+stable by construction.
+
+#### Block-permuted multi-field DOF maps
+
+`MultiFieldFESpace`s built with a `multi_field_style` other than the canonical
+`BlockMultiFieldStyle` (e.g. `ConsecutiveMultiFieldStyle`, or a `BlockMultiFieldStyle`
+that reorders/regroups fields) are now handled directly: `get_dof_map` returns a
+`PermuteBlocksDofMap`, and `permute_blocks` reindexes free-dof data field-by-field into
+the block layout the ROM machinery expects. This replaces the old
+`InverseDofMap`/`invert`/`vectorize`/`flatten` abstraction (removed, see below).
+
+### Breaking changes
+
+- `InverseDofMap`, `invert`, `vectorize` and `flatten` have been removed from the
+  DOF-map interface (`AbstractDofMap`), superseded by `PermuteBlocksDofMap`/
+  `permute_blocks` above.
+
+### Known issues
+
+- Transient multi-field LSPG (e.g. Stokes) can produce an inaccurate reduced pressure
+  field. The pressure test basis is built from the Jacobian's action on the velocity
+  trial basis (the pressure-pressure block is structurally zero), and velocity's POD
+  modes are themselves close to divergence-free, which can leave this test basis
+  rank-deficient relative to the requested trial rank. A minimal reproducer is kept at
+  `test/RBTransient/lspg_stokes.jl` (not run by the default test suite). Steady
+  multi-field LSPG and transient single-field LSPG/`PetrovTimeDerivative` are not
+  affected.
+
 ## Release: v0.2.0
 
 ### Breaking changes

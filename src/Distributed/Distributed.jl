@@ -90,7 +90,7 @@ import GridapROMs.RBTransient: InterpolationStyle,KroneckerStyle,SequentialStyle
 import LowRankApprox
 import LowRankApprox: LRAOptions,PartialSVD,idfact,psvdfact,psvdrank
 import MPI
-import PartitionedArrays: SubSparseMatrix,VectorAssemblyCache,length_to_ptrs!,rewind_ptrs!,getany
+import PartitionedArrays: SubSparseMatrix,VectorAssemblyCache,matching_ghost_indices,length_to_ptrs!,rewind_ptrs!,getany
 import Random: Xoshiro,seed!
 import SparseMatricesCSR: SparseMatrixCSR
 

@@ -64,6 +64,18 @@ Base.size(i::VectorDofMap) = size(i.indices)
 Base.getindex(i::VectorDofMap,j::Integer) = getindex(i.indices,j)
 Base.setindex!(i::VectorDofMap,v,j::Integer) = setindex!(i.indices,v,j)
 
+"""
+    struct PermuteBlocksDofMap{D,Tv,A,B<:MultiFieldFESpace} <: AbstractVector{AbstractDofMap{D,Tv}}
+      indices::A
+      space::B
+    end
+
+Vector of per-field [`AbstractDofMap`](@ref)s for a `MultiFieldFESpace` whose
+`multi_field_style` is not the canonical `BlockMultiFieldStyle` expected by the
+reduced-order machinery (e.g. `ConsecutiveMultiFieldStyle`). `permute_blocks`
+reindexes a free-dof vector `x`, ordered according to `space`'s own style, into
+a `BlockVector` ordered field-by-field, matching `indices`
+"""
 struct PermuteBlocksDofMap{D,Tv,A<:AbstractVector{<:AbstractArray{Tv,D}},B<:MultiFieldFESpace} <: AbstractVector{AbstractDofMap{D,Tv}}
   indices::A
   space::B
@@ -73,6 +85,12 @@ Base.size(i::PermuteBlocksDofMap) = size(i.indices)
 Base.getindex(i::PermuteBlocksDofMap,j::Integer) = getindex(i.indices,j)
 Base.setindex!(i::PermuteBlocksDofMap,v,j::Integer) = setindex!(i.indices,v,j)
 
+"""
+    permute_blocks(i::AbstractDofMap,x) -> AbstractArray
+
+Reindexes `x` field-by-field according to `i` (see [`PermuteBlocksDofMap`](@ref)).
+A no-op unless `i` is a `PermuteBlocksDofMap`
+"""
 permute_blocks(i::AbstractDofMap,x) = @abstractmethod
 
 function permute_blocks(i::PermuteBlocksDofMap,x)

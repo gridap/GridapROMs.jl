@@ -7,10 +7,10 @@ end
 function LinearAlgebra.ldiv!(S::GenericPMatrix,ns::LinearSolvers.CGNumericalSetup,A::GenericPMatrix)
   mat = _get_matrix(ns)
   S′ = S
-  if !PartitionedArrays.matching_ghost_indices(axes(S,1),axes(mat,2))
+  if !matching_ghost_indices(axes(S,1),axes(mat,2))
     S′ = change_ghost(S,axes(mat,2))
   end
-  if !PartitionedArrays.matching_ghost_indices(axes(mat,2),axes(A,1))
+  if !matching_ghost_indices(axes(mat,2),axes(A,1))
     A = change_ghost(A,axes(mat,2))
   end
   consistent!(A) |> wait
@@ -26,6 +26,15 @@ function LinearAlgebra.ldiv!(S::GenericPMatrix,ns::LinearSolvers.CGNumericalSetu
     map(own_values(S),own_values(S′)) do s,s′
       copyto!(s,s′)
     end
+  end
+  S
+end
+
+function LinearAlgebra.ldiv!(S::GenericPMatrix,ns::LinearSolvers.JacobiNumericalSetup,A::GenericPMatrix)
+  for i in axes(A,2)
+    Si = _get_column(S,i)
+    Ai = _get_column(A,i)
+    solve!(Si,ns,Ai)
   end
   S
 end
