@@ -23,6 +23,22 @@ function galerkin_projection(
 end
 
 function galerkin_projection(
+  a::AbstractParamMatrix{T},
+  basis_right::AbstractMatrix{S}
+  ) where {T,S}
+
+  TS = promote_type(T,S)
+  nleft = innersize(a,1)
+  n = param_length(a)
+  nright = size(basis_right,2)
+  proj_basis = zeros(TS,nleft,nright,n)
+  @inbounds @views for i = 1:n
+    mul!(proj_basis[:,:,i],param_getindex(a,i),basis_right)
+  end
+  return proj_basis
+end
+
+function galerkin_projection(
   basis_left::AbstractMatrix{S},
   a::AbstractParamMatrix{T},
   basis_right::AbstractMatrix{S}

@@ -47,6 +47,13 @@ const HRMatProjection{A<:HyperReduction} = HRProjection{A,<:ReducedMatProjection
 HRProjection(::Reduction,args...) = @abstractmethod
 
 """
+    get_style(a::HRProjection) -> HyperReduction
+
+Hyper-reduction strategy of `a`
+"""
+get_style(a::HRProjection) = @abstractmethod
+
+"""
     get_interpolation(a::HRProjection) -> Interpolation
 
 For a [`HRProjection`](@ref) `a` represented by the couple `(Φrb,i)`, returns `i`
@@ -56,6 +63,8 @@ get_interpolation(a::HRProjection) = @abstractmethod
 num_reduced_dofs(a::HRProjection) = num_reduced_dofs(get_basis(a))
 num_reduced_dofs_left_projector(a::HRProjection) = num_reduced_dofs_left_projector(get_basis(a))
 num_reduced_dofs_right_projector(a::HRProjection) = num_reduced_dofs_right_projector(get_basis(a))
+
+isnull(a::HRProjection) = isnull(get_basis(a))
 
 function FESpaces.interpolate!(
   b̂::AbstractArray,
@@ -136,17 +145,12 @@ struct GenericHRProjection{A<:HyperReduction,B<:Projection,C<:Interpolation} <: 
   interpolation::C
 end
 
-function HRProjection(basis::ReducedProjection,style::HyperReduction,interp::Interpolation)
+function HRProjection(style::HyperReduction,basis::Projection,interp::Interpolation)
   GenericHRProjection(style,basis,interp)
 end
 
-get_basis(a::GenericHRProjection) = a.basis
-"""
-    get_style(a::HRProjection) -> HyperReduction
-
-Hyper-reduction strategy of `a`
-"""
 get_style(a::GenericHRProjection) = a.style
+get_basis(a::GenericHRProjection) = a.basis
 get_interpolation(a::GenericHRProjection) = a.interpolation
 
 # empty cases
@@ -181,67 +185,67 @@ end
 function EmptyHRProjection(red::Reduction,s,trian,test)
   proj_basis = EmptyReducedProjection(test) 
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function EmptyHRProjection(red::Reduction,s,trian,trial,test)
   proj_basis = EmptyReducedProjection(trial,test) 
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::Reduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis)
   interp = Interpolation(red,basis,trian,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::Reduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis,trial)
   interp = Interpolation(red,basis,trian,trial,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::NoHyperReduction,s,trian,test)
   proj_basis = EmptyReducedProjection(test) 
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::NoHyperReduction,s,trian,trial,test)
   proj_basis = EmptyReducedProjection(trial,test)
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::AffineHyperReduction,s,trian,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis)
   interp = EmptyInterpolation(basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::AffineHyperReduction,s,trian,trial,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis,trial)
   interp = EmptyInterpolation(basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::RBFHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis)
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function HRProjection(red::RBFHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis,trial)
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function allocate_coefficient(a::HRProjection)
@@ -489,9 +493,9 @@ struct BlockHRProjection{A<:HyperReduction,B<:Projection,T<:HRProjection{A,B},N}
   array::Array{T,N}
 end
 
-function HRProjection(basis::BlockProjection,style::HyperReduction,interp::BlockInterpolation)
+function HRProjection(style::HyperReduction,basis::BlockProjection,interp::BlockInterpolation)
   @check size(basis) == size(interp)
-  array = map((b,i) -> HRProjection(b,style,i), basis.array, interp.interp)
+  array = map((b,i) -> HRProjection(style,b,i),basis.array,interp.interp)
   BlockHRProjection(array)
 end
 
@@ -521,6 +525,7 @@ end
 
 get_style(a::BlockHRProjection) = get_style(first(a.array))
 projection_eltype(a::BlockHRProjection) = promote_type(map(projection_eltype,a.array)...)
+isnull(a::BlockHRProjection) = all(isnull,a.array)
 
 function FESpaces.interpolate!(
   hypred::BlockParamArray,
