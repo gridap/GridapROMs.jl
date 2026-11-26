@@ -359,10 +359,13 @@ abstract type PGStrategy end
 """
     struct LSPG <: PGStrategy end
 
-Least-squares Petrov-Galerkin strategy: the test basis is an offline, preconditioned
-approximation of `X⁻¹ * J * Φ`, where `Φ` is the trial basis, `J` a representative
-Jacobian, and `X` the energy norm (approximated by a cheap diagonal preconditioner,
-see `lspg_prec`), instead of an online Jacobian evaluation and an exact inversion of `X`
+Least-squares Petrov-Galerkin strategy: the test basis is `J * Φ`, where `Φ`
+is the trial basis and `J` the Jacobian, exactly, without ever assembling it
+online. Since `J`'s own empirical (DEIM/SOPT/RBF) hyper-reduction already
+compresses it into a fixed set of modes, every quantity built from this test
+space is bilinear in the (ordinary, unchanged) hyper-reduction coefficients of
+the Jacobian/residual contributions it is built from; see `src/RB/RBSteady/lspg.jl`
+for the offline cross-contraction and online combination this leads to
 """
 struct LSPG <: PGStrategy end
 

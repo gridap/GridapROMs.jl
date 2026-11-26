@@ -263,6 +263,8 @@ export reduced_operator
 export change_operator
 include("RBOperators.jl")
 
+include("lspg.jl")
+
 export RBPerformanceTracker
 export OfflineCostTracker
 export rom_performance
