@@ -1,4 +1,13 @@
 Base.@propagate_inbounds function RBSteady.contraction(
+  factor1::AbstractArray{S,3},
+  factor2::AbstractArray{U,3},
+  combine::TimeCombination
+  ) where {T,S,U}
+
+  #TODO
+end
+
+Base.@propagate_inbounds function RBSteady.contraction(
   factor1::AbstractArray{T,3},
   factor2::AbstractArray{S,3},
   factor3::AbstractArray{U,3},

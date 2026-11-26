@@ -127,6 +127,11 @@ for (T,f) in zip((:TransientDEIMHyperReduction,:TransientSOPTHyperReduction),(:D
       interp = GreedyInterpolation(factor,domain)
       TransientInterpolation(style,interp,indices_time)
     end
+
+    function RBSteady.Interpolation(red::$T,a::BlockProjection,args...)
+      isnull(a) && return EmptyInterpolation(a)
+      GreedyInterpolation(red,a,args...)
+    end
   end
 end
 

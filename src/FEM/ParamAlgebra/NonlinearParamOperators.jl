@@ -143,19 +143,19 @@ function update_paramcache!(
 end
 
 """
-    struct SystemCache <: AbstractParamCache
-      A
-      b
-      x
+    struct SystemCache{Ta,Tb,Tx} <: AbstractParamCache
+      A::Ta
+      b::Tb
+      x::Tx
     end
 """
-struct SystemCache <: AbstractParamCache
-  A
-  b
-  x
-  function SystemCache(A,b,x)
+struct SystemCache{Ta,Tb,Tx} <: AbstractParamCache
+  A::Ta
+  b::Tb
+  x::Tx
+  function SystemCache(A::Ta,b::Tb,x::Tx) where {Ta,Tb,Tx}
     fill!(x,zero(eltype(x)))
-    new(A,b,x)
+    new{Ta,Tb,Tx}(A,b,x)
   end
 end
 

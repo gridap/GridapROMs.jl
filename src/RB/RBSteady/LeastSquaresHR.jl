@@ -152,17 +152,19 @@ const LSPGMatProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProj
 const LSPGMatContribution = AffineContribution{<:LSPGMatProjection}
 
 projection_eltype(a::LSPGMatProjection) = projection_eltype(get_basis(a))
-allocate_coefficient(a::LSPGMatProjection) = allocate_coefficient(get_basis(a))
-allocate_coefficient(a::LSPGMatProjection,r::AbstractRealisation) = allocate_coefficient(get_basis(a),r)
+
+function allocate_coefficient(a::LSPGMatProjection)
+  allocate_coefficient(get_basis(a))
+end
+
+function allocate_coefficient(a::LSPGMatProjection,r::AbstractRealisation)
+  allocate_coefficient(get_basis(a),r)
+end
 
 function allocate_hyper_reduction(a::LSPGMatProjection)
   T = projection_eltype(a)
   R = last(get_basis(a).offsets)
   zeros(T,R,R)
-end
-
-function allocate_hyper_reduction(a::LSPGMatProjection,r::AbstractRealisation)
-  parameterise(allocate_hyper_reduction(a),num_params(r))
 end
 
 """
@@ -301,90 +303,38 @@ struct LSPGResidualCache{A,B}
   jac::B
 end
 
-Base.fill!(a::LSPGResidualCache,v::Number) = (fill!(a.res,v);fill!(a.jac,v);a)
 Base.copy(a::LSPGResidualCache) = LSPGResidualCache(copy(a.res),copy(a.jac))
 Base.similar(a::LSPGResidualCache) = LSPGResidualCache(similar(a.res),similar(a.jac))
-Base.copyto!(a::LSPGResidualCache,b::LSPGResidualCache) = (copyto!(a.res,b.res);copyto!(a.jac,b.jac);a)
 
-function allocate_coefficient(a::LSPGVecContribution,r::AbstractRealisation)
-  LSPGResidualCache(allocate_coefficient(a.res_terms,r),allocate_coefficient(a.jac_cross,r))
+function Base.fill!(a::LSPGResidualCache,v::Number) 
+  fill!(a.res,v)
+  fill!(a.jac,v)
+  a
 end
 
-function allocate_hyper_reduction(a::LSPGVecContribution,r::AbstractRealisation)
+function Base.copyto!(a::LSPGResidualCache,b::LSPGResidualCache) 
+  copyto!(a.res,b.res)
+  copyto!(a.jac,b.jac)
+  a
+end
+
+function allocate_coefficient(a::LSPGVecContribution,args...)
+  LSPGResidualCache(
+    allocate_coefficient(a.res_terms,args...),
+    allocate_coefficient(a.jac_cross,args...)
+  )
+end
+
+function allocate_hyper_reduction(a::LSPGVecContribution)
   a0 = first(get_contributions(a.jac_cross))
   R = last(get_basis(a0).offsets)
   T = projection_eltype(a0)
-  parameterise(zeros(T,R),num_params(r))
+  zeros(T,R)
 end
 
-function lspg_res_combine!(hypred,M::AbstractMatrix,cj,cr,roff::Int,rj::Int)
-  Hd = get_all_data(hypred)
-  Cjd = get_all_data(cj)
-  Crd = get_all_data(cr)
-  mj,n = size(Cjd)
-  mr = size(Crd,1)
-  Mr = reshape(M,rj,mj,mr)
-  @inbounds @views for k in 1:n
-    for q in 1:mr, p in 1:mj
-      w = Cjd[p,k]*Crd[q,k]
-      Hd[roff+1:roff+rj,k] .+= Mr[:,p,q] .* w
-    end
-  end
-  return hypred
-end
-
-# solve
-
-"""
-    struct LSPGSolver{A<:NonlinearSolver} <: NonlinearSolver
-      solver::A
-    end
-
-Solver of a [`SpaceTimeParamOperator`](@ref), given the time-marching scheme `solver`
-and the initial conditions `us0`
-"""
-struct LSPGSolver{A<:NonlinearSolver} <: NonlinearSolver
-  solver::A
-end
-
-function LSPGSolver(solver::RBSolver)
-  LSPGSolver(get_reduced_solver(solver))
-end
-
-function Algebra.solve!(
-  x̂::AbstractVector,
-  solver::LSPGSolver,
-  nlop::NonlinearParamOperator,
-  syscache
-  )
-
-  _lspg_solve!(x̂,solver,nlop,syscache)
-end
-
-function _lspg_solve!(
-  x::AbstractVector,
-  s::LSPGSolver,
-  op::NonlinearParamOperator,
-  cache::SystemCache
-  )
-
-  fill!(x,zero(eltype(x)))
-  @unpack A,b = cache
-  jacobian_residual!(A,b,op,x)
-  rmul!(b,-1)
-  solve!(x,s.solver,A,b)
-  cache
-end
-
-function _lspg_solve!(
-  x::AbstractVector,
-  s::LSPGSolver,
-  op::NonlinearParamOperator,
-  cache::Nothing
-  )
-
-  cache = allocate_systemcache(op,x)
-  _lspg_solve!(x,s,op,cache)
+function allocate_hyper_reduction(a::LSPGVecContribution,r::AbstractRealisation)
+  hypred = allocate_hyper_reduction(a)
+  parameterise(hypred,num_params(r))
 end
 
 # compat
@@ -419,15 +369,15 @@ function lspg_offsets(trial::MultiFieldRBSpace)
 end
 
 function lspg_cross(x::AbstractArray{T,3},y::AbstractArray{S,3}) where {T,S}
-  _,r,m = size(x)
-  _,r2,m2 = size(y)
-  @check r == r2
+  n,r,m = size(x)
+  n2,r2,m2 = size(y)
+  @check n == n2
   TS = promote_type(T,S)
-  out = zeros(TS,r,r,m,m2)
+  out = zeros(TS,r,r2,m,m2)
   @inbounds @views for q in 1:m2, p in 1:m
     mul!(out[:,:,p,q],x[:,:,p]',y[:,:,q])
   end
-  reshape(out,r*r,m*m2)
+  reshape(out,r*r2,m*m2)
 end
 
 function lspg_cross(x::AbstractArray{T,3},y::AbstractMatrix{S}) where {T,S}
@@ -562,6 +512,22 @@ function lspg_jac_assemble!(hypred::AbstractArray,coeff::ArrayContribution,a::LS
         coff,rjp = offs[jp],offs[jp+1]-offs[jp]
         lspg_jac_combine!(hypred,M,cij,cjp,diag,roff,rj,coff,rjp)
       end
+    end
+  end
+  return hypred
+end
+
+function lspg_res_combine!(hypred,M::AbstractMatrix,cj,cr,roff::Int,rj::Int)
+  Hd = get_all_data(hypred)
+  Cjd = get_all_data(cj)
+  Crd = get_all_data(cr)
+  mj,n = size(Cjd)
+  mr = size(Crd,1)
+  Mr = reshape(M,rj,mj,mr)
+  @inbounds @views for k in 1:n
+    for q in 1:mr, p in 1:mj
+      w = Cjd[p,k]*Crd[q,k]
+      Hd[roff+1:roff+rj,k] .+= Mr[:,p,q] .* w
     end
   end
   return hypred

@@ -19,6 +19,9 @@ function discrete_time_derivative(r::RBSpace,args...)
   reduced_subspace(fet,rbt)
 end
 
+get_basis_space(r::RBSpace) = get_basis_space(get_reduced_subspace(r))
+get_basis_time(r::RBSpace) = get_basis_time(get_reduced_subspace(r))
+
 for (f,f!) in zip((:space_project,:space_inv_project),(:project_space!,:inv_project_space!))
   @eval begin
     function $f(r::RBSpace,x::AbstractVector)

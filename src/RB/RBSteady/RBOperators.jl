@@ -392,19 +392,17 @@ end
 
 const LSPGRBOperator{O,A} = RBOperator{O,A,<:LSPGVecContribution}
 
-function Algebra.solve(solver::GlobalRBSolver,op::LSPGRBOperator,r::Realisation)
-  trial = get_trial(op)(r)
-  x̂ = zero_free_values(trial)
-
-  nlop = parameterise(op,r)
-  syscache = allocate_systemcache(nlop,x̂)
-
-  s = LSPGSolver(solver)
-  solve!(x̂,s,nlop,syscache)
-
-  inv_project!(x̂,trial)
-
-  return x̂
+# possibly dangerous aliasing
+function allocate_systemcache(nlop::GenericParamNonlinearOperator{<:LSPGRBOperator},x::AbstractVector)
+  A = allocate_jacobian(nlop,x)
+  b = allocate_residual(nlop,x)
+  b′ = HRParamArray(
+    LSPGResidualCache(b.fecache.res,A.fecache),
+    LSPGResidualCache(b.coeff.res,A.coeff),
+    b.hypred
+  )
+  y = similar(x)
+  SystemCache(A,b′,y)
 end
 
 function Algebra.residual!(
@@ -415,11 +413,15 @@ function Algebra.residual!(
   paramcache
   )
 
-  fill!(b,zero(eltype(b)))
+  msg = """
+    This function must be called after jacobian! to ensure the correctness 
+    of the reduced residual
+  """
+  @warn msg
+
+  fill!(b,zero(eltype2(b)))
 
   uh = EvaluationFunction(paramcache.trial,u)
-  trial = get_trial(op)
-  du = get_trial_fe_basis(trial)
   test = get_test(op)
   v = get_fe_basis(test)
 
@@ -427,8 +429,9 @@ function Algebra.residual!(
   res_terms = rhs.res_terms
   jac_cross = rhs.jac_cross
 
-  res_fecache,jac_fecache = b.fecache.res,b.fecache.jac
-  res_coeff,jac_coeff = b.coeff.res,b.coeff.jac
+  res_fecache = b.fecache.res
+  res_coeff = b.coeff.res
+  jac_coeff = b.coeff.jac
 
   dc_res = get_res(op)(r,uh,v)
   for strian in get_domains(res_terms)
@@ -437,15 +440,6 @@ function Algebra.residual!(
     vecdata = collect_cell_hr_vector(test,dc_res,strian,interp)
     assemble_hr_array_add!(bstrian,vecdata...)
     lspg_compute_coeff_mixed!(res_coeff[strian],res_terms[strian],bstrian,r)
-  end
-
-  dc_jac = get_jac(op)(r,uh,du,v)
-  for strian in get_domains(jac_cross)
-    Astrian = jac_fecache[strian]
-    interp = get_interpolation(jac_cross[strian])
-    matdata = collect_cell_hr_matrix(trial,test,dc_jac,strian,interp)
-    assemble_hr_array_add!(Astrian,matdata...)
-    lspg_compute_coeff_mixed!(jac_coeff[strian],get_basis(jac_cross[strian]).parent,Astrian,r)
   end
 
   hypred = b.hypred
