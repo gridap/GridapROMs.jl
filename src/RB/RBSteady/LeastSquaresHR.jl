@@ -119,20 +119,18 @@ end
     end
 
 Offline-precomputed cross structure pairing an (unchanged) empirical
-compression `parent` (kept around solely to compute its own hyper-reduction
-coefficients online) against every other contribution sharing its physical
-row space. `offsets` locates each trial field's reduced dofs in the final,
-flat, `offsets[end]`-sized reduced quantity. Used in two places, distinguished
-only by the type of `parent`:
+compression `parent` (an ordinary, un-paired per-domain `GenericHRProjection`/
+`BlockHRProjection` Jacobian compression, kept around solely to compute its
+own hyper-reduction coefficients online) against every other contribution
+sharing its physical row space. `offsets` locates each trial field's reduced
+dofs in the final, flat, `offsets[end]`-sized reduced quantity. Used in two
+places, with `parent` of the *same* type in both (only `terms`'s entries
+differ):
 
-- jacobian-jacobian pairing ([`LSPGJacProjection`](@ref)): `parent` is an
-  ordinary per-domain `GenericHRProjection`/`BlockHRProjection` Jacobian
-  compression, and `terms` maps a domain `t` to a `Vector` of `(i,j,j′,M)`
-  tuples (see [`lspg_jj_entries`](@ref)).
-- jacobian-residual pairing ([`LSPGResProjection`](@ref)): `parent` is itself
-  an already jacobian-jacobian-paired [`LSPGJacProjection`](@ref), and `terms`
-  maps a domain `t` to a `Vector` of `(i,j,M)` tuples (see
-  [`lspg_jr_entries`](@ref)).
+- jacobian-jacobian pairing ([`LSPGJacProjection`](@ref)): `terms` maps a
+  domain `t` to a `Vector` of `(i,j,j′,M)` tuples (see [`lspg_jj_entries`](@ref)).
+- jacobian-residual pairing ([`LSPGResProjection`](@ref)): `terms` maps a
+  domain `t` to a `Vector` of `(i,j,M)` tuples (see [`lspg_jr_entries`](@ref)).
 """
 struct LSPGReducedProjection{P} <: Projection
   parent::P
@@ -151,7 +149,9 @@ const LSPGReducedMatProjection = LSPGReducedProjection{<:GenericHRProjection{<:H
 const BlockLSPGReducedMatProjection = LSPGReducedProjection{<:BlockHRProjection{<:HyperReduction,<:ReducedMatProjection}}
 const AbstractLSPGReducedMatProjection = Union{LSPGReducedMatProjection,BlockLSPGReducedMatProjection}
 
-const LSPGJacProjection = GenericHRProjection{<:HyperReduction,<:AbstractLSPGReducedMatProjection,<:Interpolation}
+const LSPGJacProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection,<:Interpolation}
+
+const LSPGJacContribution = AffineContribution{<:LSPGJacProjection}
 
 projection_eltype(a::LSPGJacProjection) = projection_eltype(get_basis(a))
 allocate_coefficient(a::LSPGJacProjection) = allocate_coefficient(get_basis(a))
@@ -208,7 +208,7 @@ end
 function FESpaces.interpolate!(
   hypred::AbstractArray,
   coeff::ArrayContribution,
-  a::AffineContribution{<:LSPGJacProjection},
+  a::LSPGJacContribution,
   b::ArrayContribution
   )
 
@@ -222,7 +222,7 @@ end
 function FESpaces.interpolate!(
   hypred::AbstractArray,
   coeff::ArrayContribution,
-  a::AffineContribution{<:LSPGJacProjection},
+  a::LSPGJacContribution,
   r::AbstractRealisation
   )
 
@@ -233,9 +233,7 @@ function FESpaces.interpolate!(
   return lspg_jac_assemble!(hypred,coeff,a)
 end
 
-const LSPGResProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection{<:LSPGJacProjection},<:Interpolation}
-
-get_basis(a::LSPGResProjection) = get_basis(get_basis(a))
+const LSPGResProjection = LSPGJacProjection
 
 function pair_residual(a_jac,res_terms::AffineContribution)
   terms = contribution(get_domains(res_terms)) do tr
@@ -339,18 +337,22 @@ function lspg_res_combine!(hypred,M::AbstractMatrix,cj,cr,roff::Int,rj::Int)
   return hypred
 end
 
-# compat 
+# compat
 
-function project(a::Projection,trial::RBSpace)
-  proj_basis = galerkin_projection(get_recast_basis(a),get_basis(trial))
+Base.eltype(::Type{<:GenericProjection{A}}) where A = eltype(A)
+
+HRProjection(basis::Projection,style::HyperReduction,interp::Interpolation) = HRProjection(style,basis,interp)
+
+function project(a::Projection,r::RBSpace,args...)
+  proj_basis = galerkin_projection(get_recast_basis(a),get_basis(r),args...)
   return ReducedProjection(proj_basis)
 end
 
-function project(a::BlockProjection,trial::MultiFieldRBSpace)
-  @check size(a,2) == num_fields(trial)
+function project(a::BlockProjection,r::MultiFieldRBSpace,args...)
+  @check size(a,2) == num_fields(r)
   block_cache = Matrix{Projection}(undef,size(a))
   for i in axes(a,1), j in axes(a,2)
-    block_cache[i,j] = project(a[i,j],trial[j])
+    block_cache[i,j] = project(a[i,j],r[j],args...)
   end
   return BlockProjection(block_cache)
 end
@@ -400,19 +402,22 @@ end
 # jacobian-jacobian cross entries: (i,j,j′,M), i = shared physical row id
 # (test "equation"), j,j′ = trial field ids, M = (rⱼ*rⱼ′, mᵢⱼ*mᵢⱼ′)
 
+empty_jj_entries() = Tuple{Int,Int,Int,Matrix}[]
+
 function lspg_jj_entries(a::GenericHRProjection,b::GenericHRProjection)
-  (isnull(a) || isnull(b)) && return Tuple{Int,Int,Int,Matrix}[]
+  (isnull(a) || isnull(b)) && return empty_jj_entries()
   M = lspg_cross(a,b)
   return [(1,1,1,M)]
 end
 
 function lspg_jj_entries(a::BlockHRProjection,b::BlockHRProjection)
   ni,nj = size(a)
-  entries = Tuple{Int,Int,Int,Matrix}[]
+  entries = empty_jj_entries()
   for i in 1:ni, j in 1:nj, jp in 1:nj
     aij,bip = a[i,j],b[i,jp]
-    entry = lspg_jj_entries(aij,bip)
-    !isempty(entry) && push!(entries,entry)
+    (isnull(aij) || isnull(bip)) && continue
+    M = lspg_cross(aij,bip)
+    push!(entries,(i,j,jp,M))
   end
   return entries
 end
@@ -420,8 +425,10 @@ end
 # jacobian-residual cross entries: (i,j,M), i = shared physical row id,
 # j = jacobian's trial field id, M = (rⱼ, mᵢⱼ*mᵢres)
 
+empty_jr_entries() = Tuple{Int,Int,Matrix}[]
+
 function lspg_jr_entries(a::GenericHRProjection,b::GenericHRProjection)
-  (isnull(a) || isnull(b)) && return Tuple{Int,Int,Matrix}[]
+  (isnull(a) || isnull(b)) && return empty_jr_entries()
   M = lspg_cross(a,b)
   return [(1,1,M)]
 end
@@ -429,11 +436,12 @@ end
 function lspg_jr_entries(a::BlockHRProjection,b::BlockHRProjection)
   ni,nj = size(a)
   @check size(b,1) == ni
-  entries = Tuple{Int,Int,Matrix}[]
+  entries = empty_jr_entries()
   for i in 1:ni, j in 1:nj
     aij,bi = a[i,j],b[i]
-    entry = lspg_jr_entries(aij,bi)
-    !isempty(entry) && push!(entries,entry)
+    (isnull(aij) || isnull(bi)) && continue
+    M = lspg_cross(aij,bi)
+    push!(entries,(i,j,M))
   end
   return entries
 end
@@ -479,19 +487,19 @@ function lspg_jac_combine!(
   mi,n = size(Cid)
   mj = size(Cjd,1)
   Mr = reshape(M,rj,rjp,mi,mj)
-  @inbounds for k in 1:n
+  @inbounds @views for k in 1:n
     for q in 1:mj, p in 1:mi
       w = Cid[p,k]*Cjd[q,k]
-      @views Hd[roff+1:roff+rj,coff+1:coff+rjp,k] .+= Mr[:,:,p,q] .* w
+      Hd[roff+1:roff+rj,coff+1:coff+rjp,k] .+= Mr[:,:,p,q] .* w
       if !diag
-        @views Hd[coff+1:coff+rjp,roff+1:roff+rj,k] .+= transpose(Mr[:,:,p,q]) .* w
+        Hd[coff+1:coff+rjp,roff+1:roff+rj,k] .+= transpose(Mr[:,:,p,q]) .* w
       end
     end
   end
   return hypred
 end
 
-function lspg_jac_assemble!(hypred::AbstractArray,coeff::ArrayContribution,a::AffineContribution{<:LSPGJacProjection})
+function lspg_jac_assemble!(hypred::AbstractArray,coeff::ArrayContribution,a::LSPGJacContribution)
   fill!(hypred,zero(eltype(hypred)))
   domains = get_domains(a)
   for ti in domains

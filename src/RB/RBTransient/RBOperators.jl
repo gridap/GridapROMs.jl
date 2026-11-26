@@ -300,6 +300,121 @@ function ParamDataStructures.parameterise(op::TransientRBOperator{LinearNonlinea
   LinNonlinParamOperator(op_lin,op_nlin,syscache_lin)
 end
 
+# LSPG
+
+function Algebra.jacobian!(
+  A::HRParamArray,
+  op::TransientRBOperator{O,<:LSPGJacContribution,B} where {O,B},
+  r::TransientRealisation,
+  us::Tuple{Vararg{AbstractVector}},
+  ws::Tuple{Vararg{Real}},
+  paramcache
+  )
+
+  fill!(A,zero(eltype(A)))
+
+  lhs = get_lhs(op)
+  np = num_params(r)
+  hr_time_ids = get_common_time_domain(lhs)
+  hr_param_time_ids = range_1d(1:np,hr_time_ids,np)
+  hr_uh = _make_hr_uh_from_us(op,us,paramcache.trial,hr_param_time_ids)
+
+  trial = get_trial(op)
+  du = get_trial_fe_basis(trial)
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  μ = get_params(r)
+  hr_t = view(get_times(r),hr_time_ids)
+  jacs = get_jacs(op)
+
+  for (k,trian) in get_domains(lhs)
+    jac = jacs[k]
+    isnothing(jac) && continue
+    dc = jac(μ,hr_t,hr_uh,du,v)
+    A_key = A.fecache[(k,trian)]
+    lhs_key = get_interpolation(lhs[(k,trian)])
+    matdata = collect_cell_hr_matrix(trial,test,dc,trian,lhs_key,hr_param_time_ids)
+    assemble_hr_array_add!(A_key,matdata...)
+  end
+
+  interpolate!(A,lhs)
+end
+
+function Algebra.residual!(
+  b::HRParamArray,
+  op::TransientRBOperator{O,A,<:RBSteady.LSPGResidualContribution} where {O,A},
+  r::TransientRealisation,
+  us::Tuple{Vararg{AbstractVector}},
+  paramcache
+  )
+
+  fill!(b,zero(eltype(b)))
+
+  rhs = get_rhs(op)
+  res_terms = rhs.res_terms
+  jac_cross = rhs.jac_cross
+
+  np = num_params(r)
+  hr_time_ids = get_common_time_domain(get_contributions(res_terms)...,get_contributions(jac_cross)...)
+  hr_param_time_ids = range_1d(1:np,hr_time_ids,np)
+  hr_uh = _make_hr_uh_from_us(op,us,paramcache.trial,hr_param_time_ids)
+
+  trial = get_trial(op)
+  du = get_trial_fe_basis(trial)
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  μ = get_params(r)
+  hr_t = view(get_times(r),hr_time_ids)
+
+  res_fecache,jac_fecache = b.fecache.res,b.fecache.jac
+  res_coeff,jac_coeff = b.coeff.res,b.coeff.jac
+
+  res = get_res(op)
+  dc_res = res(μ,hr_t,hr_uh,v)
+  for strian in get_domains(res_terms)
+    bstrian = res_fecache[strian]
+    interp = get_interpolation(res_terms[strian])
+    vecdata = collect_cell_hr_vector(test,dc_res,strian,interp,hr_param_time_ids)
+    assemble_hr_array_add!(bstrian,vecdata...)
+    RBSteady.lspg_compute_coeff_mixed!(res_coeff[strian],res_terms[strian],bstrian,r)
+  end
+
+  jacs = get_jacs(op)
+  for key in get_domains(jac_cross)
+    k,trian = key
+    jac = jacs[k]
+    isnothing(jac) && continue
+    dc_jac = jac(μ,hr_t,hr_uh,du,v)
+    Akey = jac_fecache[key]
+    interp = get_interpolation(jac_cross[key])
+    matdata = collect_cell_hr_matrix(trial,test,dc_jac,trian,interp,hr_param_time_ids)
+    assemble_hr_array_add!(Akey,matdata...)
+    RBSteady.lspg_compute_coeff_mixed!(jac_coeff[key],get_basis(jac_cross[key]).parent,Akey,r)
+  end
+
+  hypred = b.hypred
+  fill!(hypred,zero(eltype(hypred)))
+  for tj in get_domains(jac_cross)
+    basisj = get_basis(jac_cross[tj])
+    cj = jac_coeff[tj]
+    offs = basisj.offsets
+    for tr in get_domains(basisj.terms)
+      entries = basisj.terms[tr]
+      crfull = res_coeff[tr]
+      for (i,j,M) in entries
+        cij = RBSteady.lspg_coeff_block(cj,i,j)
+        cri = RBSteady.lspg_coeff_block1(crfull,i)
+        roff,rj = offs[j],offs[j+1]-offs[j]
+        RBSteady.lspg_res_combine!(hypred,M,cij,cri,roff,rj)
+      end
+    end
+  end
+
+  return b
+end
+
 # snapshots
 
 function RBSteady.solution_snapshots(

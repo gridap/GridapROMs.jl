@@ -139,6 +139,8 @@ export TransientROMOperator
 export TransientRBOperator
 include("RBOperators.jl")
 
+include("LeastSquaresHR.jl")
+
 export SpaceTimeParamOperator
 export SpaceTimeSolver
 include("SpaceTime.jl")

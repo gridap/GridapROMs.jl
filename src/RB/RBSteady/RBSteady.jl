@@ -238,6 +238,10 @@ export jacobian_contribution
 export allocate_hypred_cache
 include("HyperReductions.jl")
 
+export LSPGProjection
+export LSPGJacContribution
+include("LeastSquaresHR.jl")
+
 export collect_cell_hr_matrix
 export collect_cell_hr_vector
 export assemble_hr_array_add!
@@ -262,8 +266,6 @@ export RBOperator
 export reduced_operator
 export change_operator
 include("RBOperators.jl")
-
-include("lspg.jl")
 
 export RBPerformanceTracker
 export OfflineCostTracker
