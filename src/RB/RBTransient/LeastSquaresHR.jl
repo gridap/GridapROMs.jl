@@ -1,7 +1,7 @@
 function RBSteady.LSPGProjection(red::TransientHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,trian,test)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 # A KroneckerReduction-based LSPG runs through `SpaceTimeParamOperator`: the
@@ -19,7 +19,7 @@ function RBSteady.LSPGProjection(red::TransientHyperReduction,s,trian,trial,test
   basis = projection(get_reduction(red),s)
   proj_basis = project(basis,trial,get_time_combination(red))
   interp = Interpolation(red,basis,trian,trial,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.LSPGProjection(red::TransientNoHyperReduction,s,trian,test)
@@ -45,26 +45,26 @@ end
 function RBSteady.LSPGProjection(red::TransientAffineHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function RBSteady.LSPGProjection(red::TransientAffineHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function RBSteady.LSPGProjection(red::TransientRBFHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function RBSteady.LSPGProjection(red::TransientRBFHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(basis,trial)
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 # offline: flatten the K time-derivative orders' per-domain APhi's into a

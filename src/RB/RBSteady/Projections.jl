@@ -690,6 +690,7 @@ function num_reduced_dofs(a::BlockProjection)
 end
 
 isnull(a::BlockProjection) = all(isnull,a.array)
+projection_eltype(a::BlockProjection) = promote_type(map(projection_eltype,a.array)...)
 
 for f in (:allocate_in_domain,:allocate_in_range)
   @eval begin

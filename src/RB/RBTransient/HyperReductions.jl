@@ -2,47 +2,47 @@ function RBSteady.HRProjection(red::TransientHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis,trial,get_time_combination(red))
   interp = Interpolation(red,basis,trian,trial,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientNoHyperReduction,s,trian,test)
   proj_basis = EmptyReducedProjection(test)
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientNoHyperReduction,s,trian,trial,test)
   proj_basis = EmptyReducedProjection(trial,test)
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientAffineHyperReduction,s,trian,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis)
   interp = EmptyInterpolation(basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientAffineHyperReduction,s,trian,trial,test)
   basis = GalerkinProjectable(s)
   proj_basis = project(test,basis,trial,get_time_combination(red))
   interp = EmptyInterpolation(basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientRBFHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis)
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TransientRBFHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(test,basis,trial,get_time_combination(red))
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,test)
@@ -50,7 +50,7 @@ function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,test)
   basis = _add_time_basis(_basis,test)
   proj_basis = project(test,basis)
   interp = Interpolation(red,basis,trian,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,trial,test)
@@ -58,7 +58,7 @@ function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,trial,test)
   basis = _add_time_basis(_basis,test)
   proj_basis = project(test,basis,trial,get_time_combination(red))
   interp = Interpolation(red,basis,trian,trial,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 const TransientNoHRProjection{A<:Projection} = HRProjection{<:TransientNoHyperReduction,A}

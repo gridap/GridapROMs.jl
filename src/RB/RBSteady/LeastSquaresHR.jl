@@ -1,7 +1,7 @@
 function EmptyLSPGProjection(red::Reduction,s,trian,test::RBSpace)
   proj_basis = EmptyReducedProjection(test)
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function EmptyLSPGProjection(red::Reduction,s,trian,test::MultiFieldRBSpace)
@@ -14,7 +14,7 @@ end
 function EmptyLSPGProjection(red::Reduction,s,trian,trial::RBSpace,test::RBSpace)
   proj_basis = EmptyReducedProjection(trial,test)
   interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function EmptyLSPGProjection(red::Reduction,s,trian,trial::MultiFieldRBSpace,test::MultiFieldRBSpace)
@@ -27,14 +27,14 @@ end
 function LSPGProjection(red::Reduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,trian,test)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function LSPGProjection(red::Reduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(basis,trial)
   interp = Interpolation(red,basis,trian,trial,test)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function LSPGProjection(red::NoHyperReduction,s,trian,test)
@@ -60,26 +60,26 @@ end
 function LSPGProjection(red::AffineHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function LSPGProjection(red::AffineHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function LSPGProjection(red::RBFHyperReduction,s,trian,test)
   basis = projection(get_reduction(red),s)
   interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
+  return HRProjection(red,basis,interp)
 end
 
 function LSPGProjection(red::RBFHyperReduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(basis,trial)
   interp = Interpolation(red,basis,s)
-  return HRProjection(proj_basis,red,interp)
+  return HRProjection(red,proj_basis,interp)
 end
 
 function reduced_lspg_form(red::Reduction,s,trian,args...)
@@ -127,10 +127,8 @@ dofs in the final, flat, `offsets[end]`-sized reduced quantity. Used in two
 places, with `parent` of the *same* type in both (only `terms`'s entries
 differ):
 
-- jacobian-jacobian pairing ([`LSPGJacProjection`](@ref)): `terms` maps a
+- jacobian-jacobian pairing ([`LSPGMatProjection`](@ref)): `terms` maps a
   domain `t` to a `Vector` of `(i,j,j′,M)` tuples (see [`lspg_jj_entries`](@ref)).
-- jacobian-residual pairing ([`LSPGResProjection`](@ref)): `terms` maps a
-  domain `t` to a `Vector` of `(i,j,M)` tuples (see [`lspg_jr_entries`](@ref)).
 """
 struct LSPGReducedProjection{P} <: Projection
   parent::P
@@ -149,21 +147,21 @@ const LSPGReducedMatProjection = LSPGReducedProjection{<:GenericHRProjection{<:H
 const BlockLSPGReducedMatProjection = LSPGReducedProjection{<:BlockHRProjection{<:HyperReduction,<:ReducedMatProjection}}
 const AbstractLSPGReducedMatProjection = Union{LSPGReducedMatProjection,BlockLSPGReducedMatProjection}
 
-const LSPGJacProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection,<:Interpolation}
+const LSPGMatProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection,<:Interpolation}
 
-const LSPGJacContribution = AffineContribution{<:LSPGJacProjection}
+const LSPGMatContribution = AffineContribution{<:LSPGMatProjection}
 
-projection_eltype(a::LSPGJacProjection) = projection_eltype(get_basis(a))
-allocate_coefficient(a::LSPGJacProjection) = allocate_coefficient(get_basis(a))
-allocate_coefficient(a::LSPGJacProjection,r::AbstractRealisation) = allocate_coefficient(get_basis(a),r)
+projection_eltype(a::LSPGMatProjection) = projection_eltype(get_basis(a))
+allocate_coefficient(a::LSPGMatProjection) = allocate_coefficient(get_basis(a))
+allocate_coefficient(a::LSPGMatProjection,r::AbstractRealisation) = allocate_coefficient(get_basis(a),r)
 
-function allocate_hyper_reduction(a::LSPGJacProjection)
+function allocate_hyper_reduction(a::LSPGMatProjection)
   T = projection_eltype(a)
   R = last(get_basis(a).offsets)
   zeros(T,R,R)
 end
 
-function allocate_hyper_reduction(a::LSPGJacProjection,r::AbstractRealisation)
+function allocate_hyper_reduction(a::LSPGMatProjection,r::AbstractRealisation)
   parameterise(allocate_hyper_reduction(a),num_params(r))
 end
 
@@ -208,7 +206,7 @@ end
 function FESpaces.interpolate!(
   hypred::AbstractArray,
   coeff::ArrayContribution,
-  a::LSPGJacContribution,
+  a::LSPGMatContribution,
   b::ArrayContribution
   )
 
@@ -222,7 +220,7 @@ end
 function FESpaces.interpolate!(
   hypred::AbstractArray,
   coeff::ArrayContribution,
-  a::LSPGJacContribution,
+  a::LSPGMatContribution,
   r::AbstractRealisation
   )
 
@@ -233,8 +231,6 @@ function FESpaces.interpolate!(
   return lspg_jac_assemble!(hypred,coeff,a)
 end
 
-const LSPGResProjection = LSPGJacProjection
-
 function pair_residual(a_jac,res_terms::AffineContribution)
   terms = contribution(get_domains(res_terms)) do tr
     lspg_jr_entries(a_jac,res_terms[tr])
@@ -243,7 +239,7 @@ function pair_residual(a_jac,res_terms::AffineContribution)
 end
 
 """
-    struct LSPGResidualContribution{A,B}
+    struct LSPGVecContribution{A,B}
       res_terms::A
       jac_cross::B
     end
@@ -252,7 +248,7 @@ Hyper-reduced LSPG residual: `res_terms` are the ordinary (per residual
 contribution) empirical compressions, `jac_cross` pairs every jacobian
 contribution's (unchanged) empirical compression against all of `res_terms`
 """
-struct LSPGResidualContribution{A,B}
+struct LSPGVecContribution{A,B}
   res_terms::A
   jac_cross::B
 end
@@ -267,13 +263,13 @@ function lspg_residual(
   )
 
   res_red = get_residual_reduction(solver)
+  offsets = lspg_offsets(red_trial)
   t = @timed begin
     resdata = _prepare_residual(solver,op,s)
     res_terms = contribution(get_domains_res(op)) do trian
       res = _residual_for_trian!(resdata,op,trian)
       reduced_lspg_form(res_red,res,trian,red_test)
     end
-    offsets = lspg_offsets(red_trial)
     jac_cross = contribution(get_domains(lspg_test)) do trian
       a = lspg_test[trian]
       terms = pair_residual(a,res_terms)
@@ -281,7 +277,7 @@ function lspg_residual(
       HRProjection(get_style(a),basis,get_interpolation(a))
     end
   end
-  red_res = LSPGResidualContribution(res_terms,jac_cross)
+  red_res = LSPGVecContribution(res_terms,jac_cross)
   set_residual_tracker!(solver,t)
   return red_res
 end
@@ -310,11 +306,11 @@ Base.copy(a::LSPGResidualCache) = LSPGResidualCache(copy(a.res),copy(a.jac))
 Base.similar(a::LSPGResidualCache) = LSPGResidualCache(similar(a.res),similar(a.jac))
 Base.copyto!(a::LSPGResidualCache,b::LSPGResidualCache) = (copyto!(a.res,b.res);copyto!(a.jac,b.jac);a)
 
-function allocate_coefficient(a::LSPGResidualContribution,r::AbstractRealisation)
+function allocate_coefficient(a::LSPGVecContribution,r::AbstractRealisation)
   LSPGResidualCache(allocate_coefficient(a.res_terms,r),allocate_coefficient(a.jac_cross,r))
 end
 
-function allocate_hyper_reduction(a::LSPGResidualContribution,r::AbstractRealisation)
+function allocate_hyper_reduction(a::LSPGVecContribution,r::AbstractRealisation)
   a0 = first(get_contributions(a.jac_cross))
   R = last(get_basis(a0).offsets)
   T = projection_eltype(a0)
@@ -328,20 +324,70 @@ function lspg_res_combine!(hypred,M::AbstractMatrix,cj,cr,roff::Int,rj::Int)
   mj,n = size(Cjd)
   mr = size(Crd,1)
   Mr = reshape(M,rj,mj,mr)
-  @inbounds for k in 1:n
+  @inbounds @views for k in 1:n
     for q in 1:mr, p in 1:mj
       w = Cjd[p,k]*Crd[q,k]
-      @views Hd[roff+1:roff+rj,k] .+= Mr[:,p,q] .* w
+      Hd[roff+1:roff+rj,k] .+= Mr[:,p,q] .* w
     end
   end
   return hypred
 end
 
+# solve
+
+"""
+    struct LSPGSolver{A<:NonlinearSolver} <: NonlinearSolver
+      solver::A
+    end
+
+Solver of a [`SpaceTimeParamOperator`](@ref), given the time-marching scheme `solver`
+and the initial conditions `us0`
+"""
+struct LSPGSolver{A<:NonlinearSolver} <: NonlinearSolver
+  solver::A
+end
+
+function LSPGSolver(solver::RBSolver)
+  LSPGSolver(get_reduced_solver(solver))
+end
+
+function Algebra.solve!(
+  x̂::AbstractVector,
+  solver::LSPGSolver,
+  nlop::NonlinearParamOperator,
+  syscache
+  )
+
+  _lspg_solve!(x̂,solver,nlop,syscache)
+end
+
+function _lspg_solve!(
+  x::AbstractVector,
+  s::LSPGSolver,
+  op::NonlinearParamOperator,
+  cache::SystemCache
+  )
+
+  fill!(x,zero(eltype(x)))
+  @unpack A,b = cache
+  jacobian_residual!(A,b,op,x)
+  rmul!(b,-1)
+  solve!(x,s.solver,A,b)
+  cache
+end
+
+function _lspg_solve!(
+  x::AbstractVector,
+  s::LSPGSolver,
+  op::NonlinearParamOperator,
+  cache::Nothing
+  )
+
+  cache = allocate_systemcache(op,x)
+  _lspg_solve!(x,s,op,cache)
+end
+
 # compat
-
-Base.eltype(::Type{<:GenericProjection{A}}) where A = eltype(A)
-
-HRProjection(basis::Projection,style::HyperReduction,interp::Interpolation) = HRProjection(style,basis,interp)
 
 function project(a::Projection,r::RBSpace,args...)
   proj_basis = galerkin_projection(get_recast_basis(a),get_basis(r),args...)
@@ -373,7 +419,7 @@ function lspg_offsets(trial::MultiFieldRBSpace)
 end
 
 function lspg_cross(x::AbstractArray{T,3},y::AbstractArray{S,3}) where {T,S}
-  n,r,m = size(x)
+  _,r,m = size(x)
   _,r2,m2 = size(y)
   @check r == r2
   TS = promote_type(T,S)
@@ -385,7 +431,7 @@ function lspg_cross(x::AbstractArray{T,3},y::AbstractArray{S,3}) where {T,S}
 end
 
 function lspg_cross(x::AbstractArray{T,3},y::AbstractMatrix{S}) where {T,S}
-  n,r,m = size(x)
+  _,r,m = size(x)
   _,m2 = size(y)
   TS = promote_type(T,S)
   out = zeros(TS,r,m,m2)
@@ -471,10 +517,8 @@ function lspg_compute_coeff_mixed!(coeff,a::BlockHRProjection,x,r)
   return coeff
 end
 
-lspg_coeff_block(c::AbstractParamVector,i,j) = c
-lspg_coeff_block(c::AbstractArray,i,j) = c[i,j]
-lspg_coeff_block1(c::AbstractParamVector,i) = c
-lspg_coeff_block1(c::AbstractArray,i) = c[i]
+lspg_coeff_block(c::AbstractParamVector,i...) = c
+lspg_coeff_block(c::AbstractArray,i...) = c[i...]
 
 function lspg_jac_combine!(
   hypred,M::AbstractMatrix,ci,cj,diag::Bool,
@@ -499,7 +543,7 @@ function lspg_jac_combine!(
   return hypred
 end
 
-function lspg_jac_assemble!(hypred::AbstractArray,coeff::ArrayContribution,a::LSPGJacContribution)
+function lspg_jac_assemble!(hypred::AbstractArray,coeff::ArrayContribution,a::LSPGMatContribution)
   fill!(hypred,zero(eltype(hypred)))
   domains = get_domains(a)
   for ti in domains

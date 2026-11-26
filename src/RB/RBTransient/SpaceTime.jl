@@ -192,8 +192,8 @@ function _st_solve!(
   update_systemcache!(op,x)
 
   @unpack A,b = cache
-  residual!(b,op,x)
   jacobian!(A,op,x)
+  residual!(b,op,x)
 
   A_item = testitem(A)
   x_item = testitem(x)
@@ -216,8 +216,8 @@ function _st_solve!(
   update_systemcache!(op,x)
 
   @unpack A,b,dx,ns = cache
-  residual!(b,op,x)
   jacobian!(A,op,x)
+  residual!(b,op,x)
 
   _st_solve_nr!(x,A,b,dx,ns,s,op)
   return cache

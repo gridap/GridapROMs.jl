@@ -1,25 +1,3 @@
-function RBSteady.ROMOperator(
-  odeop::ODEParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::AffineContributionTuple,
-  rhs::AffineContribution
-  )
-
-  RBOperator(odeop,trial,test,lhs,rhs)
-end
-
-function RBSteady.ROMOperator(
-  odeop::ODEParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::Bundle,
-  rhs::Bundle
-  )
-
-  RBOperator(odeop,trial,test,lhs,rhs)
-end
-
 """
     const TransientROMOperator{O<:ODEParamOperatorType} = ROMOperator{O}
 
@@ -304,7 +282,7 @@ end
 
 function Algebra.jacobian!(
   A::HRParamArray,
-  op::TransientRBOperator{O,<:LSPGJacContribution,B} where {O,B},
+  op::TransientRBOperator{O,<:LSPGMatContribution,B} where {O,B},
   r::TransientRealisation,
   us::Tuple{Vararg{AbstractVector}},
   ws::Tuple{Vararg{Real}},
@@ -343,7 +321,7 @@ end
 
 function Algebra.residual!(
   b::HRParamArray,
-  op::TransientRBOperator{O,A,<:RBSteady.LSPGResidualContribution} where {O,A},
+  op::TransientRBOperator{O,A,<:RBSteady.LSPGVecContribution} where {O,A},
   r::TransientRealisation,
   us::Tuple{Vararg{AbstractVector}},
   paramcache
@@ -405,7 +383,7 @@ function Algebra.residual!(
       crfull = res_coeff[tr]
       for (i,j,M) in entries
         cij = RBSteady.lspg_coeff_block(cj,i,j)
-        cri = RBSteady.lspg_coeff_block1(crfull,i)
+        cri = RBSteady.lspg_coeff_block(crfull,i)
         roff,rj = offs[j],offs[j+1]-offs[j]
         RBSteady.lspg_res_combine!(hypred,M,cij,cri,roff,rj)
       end

@@ -239,7 +239,8 @@ export allocate_hypred_cache
 include("HyperReductions.jl")
 
 export LSPGProjection
-export LSPGJacContribution
+export LSPGMatContribution
+export LSPGVecContribution
 include("LeastSquaresHR.jl")
 
 export collect_cell_hr_matrix

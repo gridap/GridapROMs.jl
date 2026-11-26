@@ -210,26 +210,8 @@ struct RBOperator{O,A,B} <: ROMOperator{O}
   rhs::B
 end
 
-function ROMOperator(
-  op::ParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::AffineContribution,
-  rhs::AffineContribution
-  )
-
-  RBOperator(op,trial,test,lhs,rhs)
-end
-
-function ROMOperator(
-  op::ParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::Bundle,
-  rhs::Bundle
-  )
-
-  RBOperator(op,trial,test,lhs,rhs)
+function ROMOperator(args...)
+  RBOperator(args...)
 end
 
 ParamSteady.get_fe_operator(op::RBOperator) = op.op
@@ -408,24 +390,30 @@ end
 
 # LSPG
 
-function ROMOperator(
-  op::ParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::AffineContribution,
-  rhs::LSPGResidualContribution
-  )
+const LSPGRBOperator{O,A} = RBOperator{O,A,<:LSPGVecContribution}
 
-  RBOperator(op,trial,test,lhs,rhs)
+function Algebra.solve(solver::GlobalRBSolver,op::LSPGRBOperator,r::Realisation)
+  trial = get_trial(op)(r)
+  x̂ = zero_free_values(trial)
+
+  nlop = parameterise(op,r)
+  syscache = allocate_systemcache(nlop,x̂)
+
+  s = LSPGSolver(solver)
+  solve!(x̂,s,nlop,syscache)
+
+  inv_project!(x̂,trial)
+
+  return x̂
 end
 
 function Algebra.residual!(
   b::HRParamArray,
-  op::RBOperator{O,A,<:LSPGResidualContribution} where A,
+  op::LSPGRBOperator,
   r::Realisation,
   u::AbstractVector,
   paramcache
-  ) where O
+  )
 
   fill!(b,zero(eltype(b)))
 
@@ -471,7 +459,7 @@ function Algebra.residual!(
       crfull = res_coeff[tr]
       for (i,j,M) in entries
         cij = lspg_coeff_block(cj,i,j)
-        cri = lspg_coeff_block1(crfull,i)
+        cri = lspg_coeff_block(crfull,i)
         roff,rj = offs[j],offs[j+1]-offs[j]
         lspg_res_combine!(hypred,M,cij,cri,roff,rj)
       end

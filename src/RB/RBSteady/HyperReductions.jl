@@ -64,6 +64,8 @@ num_reduced_dofs(a::HRProjection) = num_reduced_dofs(get_basis(a))
 num_reduced_dofs_left_projector(a::HRProjection) = num_reduced_dofs_left_projector(get_basis(a))
 num_reduced_dofs_right_projector(a::HRProjection) = num_reduced_dofs_right_projector(get_basis(a))
 
+projection_eltype(a::HRProjection) = projection_eltype(get_basis(a))
+
 isnull(a::HRProjection) = isnull(get_basis(a))
 
 function FESpaces.interpolate!(
@@ -524,7 +526,7 @@ function get_interpolation(a::BlockHRProjection)
 end
 
 get_style(a::BlockHRProjection) = get_style(first(a.array))
-projection_eltype(a::BlockHRProjection) = promote_type(map(projection_eltype,a.array)...)
+
 isnull(a::BlockHRProjection) = all(isnull,a.array)
 
 function FESpaces.interpolate!(
