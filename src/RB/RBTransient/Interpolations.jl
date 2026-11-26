@@ -15,6 +15,11 @@ get_interpolation_style(a::Interpolation) = KroneckerStyle()
 get_itimes(a::Interpolation,ids::Range1D) = error("should not be here")
 get_locations(a::Interpolation,ids::Range1D) = get_locations(a,ids.parent)
 
+RBSteady.interpolation_style(red::TransientDEIMHyperReduction) = DEIMInterpolation
+RBSteady.interpolation_style(red::TransientSOPTHyperReduction) = SOPTInterpolation
+RBSteady.interpolation_style(red::TransientRBFHyperReduction) = RBFInterpolation
+RBSteady.interpolation_style(red::TimeAffineHyperReduction) = interpolation_style(get_reduction(red))
+
 """
     abstract type InterpolationStyle end
 
@@ -103,49 +108,42 @@ end
 
 # EIM interpolation
 
-for (T,f) in zip((:TransientDEIMHyperReduction,:TransientSOPTHyperReduction),(:DEIM,:SOPT))
+for (f,g) in zip((:DEIMInterpolation,:SOPTInterpolation),(:DEIM,:SOPT))
   @eval begin
-    function RBSteady.Interpolation(red::$T,a::TransientProjection,args...)
-      isnull(a) && return EmptyInterpolation(a)
-      GreedyInterpolation(red,a,args...)
-    end
-
-    function RBSteady.GreedyInterpolation(red::$T,a::TransientProjection,trian,test)
+    function RBSteady.$f(::TransientHyperReduction,a::TransientProjection,trian,test)
       style = InterpolationStyle(a)
-      (rows,indices_time),interp = $f(a)
+      (rows,indices_time),interp = $g(a)
       factor = lu(interp)
       domain = IntegrationDomain(trian,test,rows)
       interp = GreedyInterpolation(factor,domain)
       TransientInterpolation(style,interp,indices_time)
     end
 
-    function RBSteady.GreedyInterpolation(red::$T,a::TransientProjection,trian,trial,test)
+    function RBSteady.$f(::TransientHyperReduction,a::TransientProjection,trian,trial,test)
       style = InterpolationStyle(a)
-      ((rows,cols),indices_time),interp = $f(a)
+      ((rows,cols),indices_time),interp = $g(a)
       factor = lu(interp)
       domain = IntegrationDomain(trian,trial,test,rows,cols)
       interp = GreedyInterpolation(factor,domain)
       TransientInterpolation(style,interp,indices_time)
     end
 
-    function RBSteady.Interpolation(red::$T,a::BlockProjection,args...)
-      isnull(a) && return EmptyInterpolation(a)
-      GreedyInterpolation(red,a,args...)
+    function RBSteady.$f(red::TimeAffineHyperReduction,a::TransientProjection,trian,test)
+      style = KroneckerStyle()
+      aspace = get_projection_space(a)
+      interp = $f(get_reduction(red),aspace,trian,test)
+      indices_time = [1]
+      TransientInterpolation(style,interp,indices_time)
+    end
+
+    function RBSteady.$f(red::TimeAffineHyperReduction,a::TransientProjection,trian,trial,test)
+      style = KroneckerStyle()
+      aspace = get_projection_space(a)
+      interp = $f(get_reduction(red),aspace,trian,trial,test)
+      indices_time = [1]
+      TransientInterpolation(style,interp,indices_time)
     end
   end
-end
-
-function RBSteady.Interpolation(red::TimeAffineHyperReduction,a::TransientProjection,args...)
-  isnull(a) && return EmptyInterpolation(a)
-  GreedyInterpolation(red,a,args...)
-end
-
-function RBSteady.GreedyInterpolation(red::TimeAffineHyperReduction,a::TransientProjection,args...)
-  style = KroneckerStyle()
-  aspace = get_projection_space(a)
-  interp = GreedyInterpolation(red.reduction,aspace,args...)
-  indices_time = [1]
-  TransientInterpolation(style,interp,indices_time)
 end
 
 # RBF interpolation
@@ -155,17 +153,12 @@ end
 """
 const TransientRBFInterpolation{A} = RBFInterpolation{A}
 
-function RBSteady.Interpolation(red::TransientRBFHyperReduction,a::TransientProjection,args...)
-  isnull(a) && return EmptyInterpolation(a)
-  RBFInterpolation(red,a,args...)
-end
-
 for (T,f) in zip(
   (:KroneckerProjection,:SequentialProjection),
   (:get_at_kron_domain,:get_at_seq_domain)
   )
   @eval begin
-    function RBSteady.RBFInterpolation(red::TransientRBFHyperReduction,a::$T,s::TransientSnapshots)
+    function RBSteady.RBFInterpolation(a::$T,s::TransientSnapshots)
       strategy = RBSteady.interp_strategy(red)
       inds,interp = DEIM(a)
       factor = lu(interp)
@@ -320,24 +313,6 @@ end
 
 # multi field
 
-for T in (:TransientDEIMHyperReduction,:TransientSOPTHyperReduction)
-  @eval begin
-    function RBSteady.GreedyInterpolation(red::$T,a::BlockProjection,trian,test)
-      array = map(axes(a.array,1)) do i
-        GreedyInterpolation(red,a.array[i],trian,test[i])
-      end
-      BlockInterpolation(array)
-    end
-
-    function RBSteady.GreedyInterpolation(red::$T,a::BlockProjection,trian,trial,test)
-      array = map(Iterators.product(axes(a.array)...)) do (i,j)
-        GreedyInterpolation(red,a.array[i,j],trian,trial[j],test[i])
-      end
-      BlockInterpolation(array)
-    end
-  end
-end
-
 function RBSteady.RBFInterpolation(red::TransientRBFHyperReduction,a::BlockProjection,s::BlockSnapshots)
   @check size(a) == size(s)
   array = map((ai,si) -> RBFInterpolation(red,ai,si),a.array,s.array)
@@ -350,7 +325,7 @@ function get_interpolation_style(a::BlockInterpolation)
 end
 
 function get_indices_time(a::BlockInterpolation)
-  map(get_indices_time,a.interp)
+  union(map(get_indices_time,a.interp)...)
 end
 
 function get_itimes(a::BlockInterpolation,ids::Vector)

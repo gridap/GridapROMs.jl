@@ -84,16 +84,11 @@ end
 # compat
 
 function RBSteady.project(a::KroneckerProjection,trial::RBSpace,combine::TimeCombination)
-  bt = get_basis_time(a)
-  Nt = num_times(a)
-  T = eltype(bt)
-  Id = T.(I(Nt))
-
   proj_basis_space = galerkin_projection(get_recast_basis(get_projection_space(a)),get_basis_space(trial))
-  proj_basis_time = galerkin_projection(Id,bt,get_basis_time(trial),combine)
+  proj_basis_time = galerkin_projection(get_basis_time(a),get_basis_time(trial),combine)
 
   n,rj_space,ns = size(proj_basis_space)
-  _,rj_time,nt = size(proj_basis_time)
+  Nt,rj_time,nt = size(proj_basis_time)
   TS = promote_type(eltype(proj_basis_space),eltype(proj_basis_time))
   proj_basis = zeros(TS,n*Nt,rj_space*rj_time,ns*nt)
   @inbounds @views for it in 1:nt, is in 1:ns
@@ -108,5 +103,28 @@ function RBSteady.project(a::KroneckerProjection,trial::RBSpace,combine::TimeCom
 end
 
 function RBSteady.project(a::SequentialProjection,trial::RBSpace,combine::TimeCombination)
-  #TODO
+  proj_right = get_reduced_subspace(trial)
+
+  a_space = recast(get_cores_space(a),get_dof_map(a))
+  a_space_dense = cores2basis(a_space...)                      # N x ns
+  pr_space_dense = cores2basis(get_cores_space(proj_right)...) # N x rj_space
+  proj_basis_space = galerkin_projection(a_space_dense,pr_space_dense) # N x rj_space x ns
+
+  a_time = get_core_time(a)           # ns x Nt x nt
+  pr_time = get_core_time(proj_right) # rj_space x Nt x rj_time
+  p_time = contraction(a_time,pr_time,combine) # Nt x ns x rj_space x nt x rj_time
+
+  N,rj_space,ns = size(proj_basis_space)
+  Nt,_,_,nt,rj_time = size(p_time)
+  TS = promote_type(eltype(proj_basis_space),eltype(p_time))
+  proj_basis = zeros(TS,N*Nt,rj_time,nt)
+  cache = zeros(TS,N,Nt)
+  @inbounds @views for k in 1:nt, jt in 1:rj_time
+    fill!(cache,zero(TS))
+    for is in 1:ns, js in 1:rj_space
+      cache .+= proj_basis_space[:,js,is]*transpose(p_time[:,is,js,k,jt])
+    end
+    proj_basis[:,jt,k] = vec(cache)
+  end
+  ReducedProjection(proj_basis)
 end

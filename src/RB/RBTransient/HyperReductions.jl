@@ -204,17 +204,6 @@ function get_common_time_domain(a::AffineContributionTuple)
   union(map(get_common_time_domain,a)...)
 end
 
-function get_common_time_domain(a::BlockHRProjection...)
-  time_ids = ()
-  for ai in a
-    for i in eachindex(ai)
-      interpi = get_interpolation(ai[i])
-      time_ids = (time_ids...,get_indices_time(interpi))
-    end
-  end
-  union(time_ids...)
-end
-
 function RBSteady.reduced_jacobian!(cache,red,op::ODEParamOperator,red_trial,red_test)
   ContributionTuple(ntuple(length(cache)) do k
     contribution(get_domains_jac(op)[k]) do trian

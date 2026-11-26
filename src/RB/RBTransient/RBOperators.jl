@@ -289,7 +289,7 @@ function Algebra.jacobian!(
   paramcache
   )
 
-  fill!(A,zero(eltype(A)))
+  fill!(A,zero(eltype2(A)))
 
   lhs = get_lhs(op)
   np = num_params(r)
@@ -327,7 +327,7 @@ function Algebra.residual!(
   paramcache
   )
 
-  fill!(b,zero(eltype(b)))
+  fill!(b,zero(eltype2(b)))
 
   rhs = get_rhs(op)
   res_terms = rhs.res_terms

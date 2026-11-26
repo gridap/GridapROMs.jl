@@ -269,13 +269,6 @@ struct DistributedInterpolation{A} <: Interpolation
   interps::A
 end
 
-function RBSteady.Interpolation(red::NoHyperReduction,trian::DistributedTriangulation)
-  interps = map(local_views(trian)) do ti
-    Interpolation(red,ti)
-  end
-  DistributedInterpolation(interps)
-end
-
 function RBSteady.EmptyInterpolation(a::AbstractDistributedProjection)
   interps = map(local_views(a)) do ai
     EmptyInterpolation(ai)

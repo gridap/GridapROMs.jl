@@ -217,9 +217,12 @@ include("IntegrationDomains.jl")
 
 export Interpolation
 export EmptyInterpolation
+export DEIMInterpolation
+export SOPTInterpolation
 export GreedyInterpolation
 export RBFInterpolation
 export BlockInterpolation
+export interpolation_style
 include("Interpolations.jl")
 
 export HRProjection

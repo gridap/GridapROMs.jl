@@ -303,18 +303,16 @@ struct LSPGResidualCache{A,B}
   jac::B
 end
 
-Base.copy(a::LSPGResidualCache) = LSPGResidualCache(copy(a.res),copy(a.jac))
-Base.similar(a::LSPGResidualCache) = LSPGResidualCache(similar(a.res),similar(a.jac))
+Base.copy(a::LSPGResidualCache) = LSPGResidualCache(copy(a.res),a.jac)
+Base.similar(a::LSPGResidualCache) = LSPGResidualCache(similar(a.res),a.jac)
 
 function Base.fill!(a::LSPGResidualCache,v::Number) 
   fill!(a.res,v)
-  fill!(a.jac,v)
   a
 end
 
 function Base.copyto!(a::LSPGResidualCache,b::LSPGResidualCache) 
   copyto!(a.res,b.res)
-  copyto!(a.jac,b.jac)
   a
 end
 

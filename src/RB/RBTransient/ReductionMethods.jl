@@ -74,30 +74,6 @@ ParamDataStructures.num_params(r::KroneckerReduction) = num_params(first(r.reduc
 get_reduction_space(r::KroneckerReduction) = first(r.reductions)
 get_reduction_time(r::KroneckerReduction) = last(r.reductions)
 
-# generic constructor
-
-function TransientReduction(reduction::TransientReduction,args...;kwargs...)
-  reduction
-end
-
-function TransientReduction(styles::AbstractVector{<:ReductionStyle},args...;kwargs...)
-  reductions = map(s -> Reduction(s,args...;kwargs...),styles)
-  KroneckerReduction(reductions)
-end
-
-function TransientReduction(tolranks::AbstractVector{<:Union{Int,Float64}},args...;kwargs...)
-  reductions = map(t -> Reduction(t,args...;kwargs...),tolranks)
-  KroneckerReduction(reductions)
-end
-
-function TransientReduction(tolrank::Union{Int,Float64},args...;dim=2,kwargs...)
-  TransientReduction(Fill(tolrank,dim),args...;kwargs...)
-end
-
-function TransientReduction(red_style::ReductionStyle,args...;dim=2,kwargs...)
-  TransientReduction(Fill(red_style,dim),args...;kwargs...)
-end
-
 """
     struct SequentialReduction{A,B} <: TransientReduction{A,B}
       reduction::Reduction{A,B}
@@ -119,21 +95,6 @@ function SequentialReduction(r::LocalReduction)
   r′ = SequentialReduction(get_reduction(r))
   nc = num_centroids(r)
   LocalReduction(r′,nc)
-end
-
-function TransientReduction(red_style::TTSVDRanks,args...;kwargs...)
-  reduction = Reduction(red_style,args...;kwargs...)
-  SequentialReduction(reduction)
-end
-
-function TransientReduction(tolrank::Union{Vector{Int},Vector{Float64}},args...;kwargs...)
-  reduction = Reduction(tolrank,args...;kwargs...)
-  SequentialReduction(reduction)
-end
-
-function TransientReduction(coupling::AssembleOperator,args...;supr_tol=1e-2,kwargs...)
-  reduction = TransientReduction(args...;kwargs...)
-  SupremizerReduction(reduction,coupling,supr_tol)
 end
 
 """
@@ -169,18 +130,25 @@ struct TransientPetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: TransientRed
 end
 
 function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strategy::PGStrategy)
-  @warn "No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
-  of the reduced problem is already achieved. The supremizer enrichment will be ignored"
+  msg = """No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
+  of the reduced problem is already achieved. The supremizer enrichment will be ignored"""
+  @warn msg
   TransientPetrovGalerkinReduction(get_reduction(reduction),strategy)
 end
 
 function TransientPetrovGalerkinReduction(reduction::SupremizerReduction,strategy::PetrovTimeDerivative)
-  error("For saddle-point problems requiring stabilization (e.g. Stokes, Navier-Stokes equations) do not
+  msg = """For saddle-point problems requiring stabilization (e.g. Stokes, Navier-Stokes equations) do not
   use a Petrov-Galerkin reduction with a PetrovTimeDerivative strategy; either use a LSPG strategy or
-  the supremizer enrichment.")
+  the supremizer enrichment"""
+  @notimplemented msg
 end
 
-function RBSteady.PetrovGalerkinReduction(reduction::TransientReduction;strategy=PetrovTimeDerivative())
+function TransientPetrovGalerkinReduction(args...;strategy=LSPG(),kwargs...)
+  reduction = Reduction(args...;kwargs...)
+  TransientPetrovGalerkinReduction(reduction,strategy)
+end
+
+function RBSteady.PetrovGalerkinReduction(reduction::TransientReduction;strategy=LSPG())
   TransientPetrovGalerkinReduction(reduction,strategy)
 end
 
@@ -200,6 +168,49 @@ RBSteady.get_reduction(r::TransientPetrovGalerkinReduction) = r.reduction
 RBSteady.ReductionStyle(r::TransientPetrovGalerkinReduction) = ReductionStyle(r.reduction)
 RBSteady.NormStyle(r::TransientPetrovGalerkinReduction) = NormStyle(r.reduction)
 ParamDataStructures.num_params(r::TransientPetrovGalerkinReduction) = num_params(r.reduction)
+
+# generic constructor
+
+function TransientReduction(reduction::TransientReduction,args...;kwargs...)
+  reduction
+end
+
+function TransientReduction(styles::AbstractVector{<:ReductionStyle},args...;kwargs...)
+  reductions = map(s -> Reduction(s,args...;kwargs...),styles)
+  KroneckerReduction(reductions)
+end
+
+function TransientReduction(tolranks::AbstractVector{<:Union{Int,Float64}},args...;kwargs...)
+  reductions = map(t -> Reduction(t,args...;kwargs...),tolranks)
+  KroneckerReduction(reductions)
+end
+
+function TransientReduction(tolrank::Union{Int,Float64},args...;dim=2,kwargs...)
+  TransientReduction(Fill(tolrank,dim),args...;kwargs...)
+end
+
+function TransientReduction(red_style::ReductionStyle,args...;dim=2,kwargs...)
+  TransientReduction(Fill(red_style,dim),args...;kwargs...)
+end
+
+function TransientReduction(red_style::TTSVDRanks,args...;kwargs...)
+  reduction = Reduction(red_style,args...;kwargs...)
+  SequentialReduction(reduction)
+end
+
+function TransientReduction(tolrank::Union{Vector{Int},Vector{Float64}},args...;kwargs...)
+  reduction = Reduction(tolrank,args...;kwargs...)
+  SequentialReduction(reduction)
+end
+
+function TransientReduction(coupling::AssembleOperator,args...;supr_tol=1e-2,kwargs...)
+  reduction = TransientReduction(args...;kwargs...)
+  SupremizerReduction(reduction,coupling,supr_tol)
+end
+
+function TransientReduction(strategy::PGStrategy,args...;kwargs...)
+  TransientPetrovGalerkinReduction(args...;strategy=strategy,kwargs...)
+end
 
 @doc raw"""
     abstract type TransientHyperReduction{A} <: HyperReduction{A} end

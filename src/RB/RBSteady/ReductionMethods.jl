@@ -280,6 +280,67 @@ ReductionStyle(r::SupremizerReduction) = ReductionStyle(get_reduction(r))
 NormStyle(r::SupremizerReduction) = NormStyle(get_reduction(r))
 ParamDataStructures.num_params(r::SupremizerReduction) = num_params(get_reduction(r))
 
+"""
+    abstract type PGStrategy end
+
+Strategy for building the test space of a [`PetrovGalerkinReduction`](@ref). Subtypes:
+
+- [`LSPG`](@ref)
+- `PetrovTimeDerivative` (transient only)
+"""
+abstract type PGStrategy end
+
+"""
+    struct LSPG <: PGStrategy end
+
+Least-squares Petrov-Galerkin strategy: the test basis is `J * Φ`, where `Φ`
+is the trial basis and `J` the Jacobian, exactly, without ever assembling it
+online. Since `J`'s own empirical (DEIM/SOPT/RBF) hyper-reduction already
+compresses it into a fixed set of modes, every quantity built from this test
+space is bilinear in the (ordinary, unchanged) hyper-reduction coefficients of
+the Jacobian/residual contributions it is built from; see `src/RB/RBSteady/lspg.jl`
+for the offline cross-contraction and online combination this leads to
+"""
+struct LSPG <: PGStrategy end
+
+"""
+    struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
+      reduction::R
+      strategy::S
+    end
+
+A `Reduction` whose test space is built from the trial `reduction` according to a
+[`PGStrategy`](@ref) `strategy` (`LSPG` by default), guaranteeing inf-sup stability of
+the reduced problem without supremizer enrichment. Building one from a
+`SupremizerReduction` drops the enrichment (with a warning), since it is no longer needed
+"""
+struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
+  reduction::R
+  strategy::S
+end
+
+function PetrovGalerkinReduction(reduction::Reduction;strategy=LSPG())
+  PetrovGalerkinReduction(reduction,strategy)
+end
+
+function PetrovGalerkinReduction(reduction::SupremizerReduction,args...;kwargs...)
+  @warn "No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
+  of the reduced problem is already achieved. The supremizer enrichment will be ignored"
+  PetrovGalerkinReduction(get_reduction(reduction);kwargs...)
+end
+
+function PetrovGalerkinReduction(args...;strategy=LSPG(),kwargs...)
+  reduction = Reduction(args...;kwargs...)
+  PetrovGalerkinReduction(reduction,strategy)
+end
+
+const LSPGReduction{A,B,R<:Reduction{A,B}} = PetrovGalerkinReduction{LSPG,A,B,R}
+
+get_reduction(r::PetrovGalerkinReduction) = r.reduction
+ReductionStyle(r::PetrovGalerkinReduction) = ReductionStyle(get_reduction(r))
+NormStyle(r::PetrovGalerkinReduction) = NormStyle(get_reduction(r))
+ParamDataStructures.num_params(r::PetrovGalerkinReduction) = num_params(get_reduction(r))
+
 # generic constructor
 
 function Reduction(
@@ -346,70 +407,9 @@ function Reduction(coupling::AssembleOperator,args...;kwargs...)
   SupremizerReduction(coupling,args...;kwargs...)
 end
 
-"""
-    abstract type PGStrategy end
-
-Strategy for building the test space of a [`PetrovGalerkinReduction`](@ref). Subtypes:
-
-- [`LSPG`](@ref)
-- `PetrovTimeDerivative` (transient only)
-"""
-abstract type PGStrategy end
-
-"""
-    struct LSPG <: PGStrategy end
-
-Least-squares Petrov-Galerkin strategy: the test basis is `J * Φ`, where `Φ`
-is the trial basis and `J` the Jacobian, exactly, without ever assembling it
-online. Since `J`'s own empirical (DEIM/SOPT/RBF) hyper-reduction already
-compresses it into a fixed set of modes, every quantity built from this test
-space is bilinear in the (ordinary, unchanged) hyper-reduction coefficients of
-the Jacobian/residual contributions it is built from; see `src/RB/RBSteady/lspg.jl`
-for the offline cross-contraction and online combination this leads to
-"""
-struct LSPG <: PGStrategy end
-
-"""
-    struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
-      reduction::R
-      strategy::S
-    end
-
-A `Reduction` whose test space is built from the trial `reduction` according to a
-[`PGStrategy`](@ref) `strategy` (`LSPG` by default), guaranteeing inf-sup stability of
-the reduced problem without supremizer enrichment. Building one from a
-`SupremizerReduction` drops the enrichment (with a warning), since it is no longer needed
-"""
-struct PetrovGalerkinReduction{S,A,B,R<:Reduction{A,B}} <: Reduction{A,B}
-  reduction::R
-  strategy::S
-end
-
-function PetrovGalerkinReduction(reduction::Reduction;strategy=LSPG())
-  PetrovGalerkinReduction(reduction,strategy)
-end
-
-function PetrovGalerkinReduction(reduction::SupremizerReduction,args...;kwargs...)
-  @warn "No need to compute supremizers when using a Petrov-Galerkin reduction, since Inf-Sup stability
-  of the reduced problem is already achieved. The supremizer enrichment will be ignored"
-  PetrovGalerkinReduction(get_reduction(reduction);kwargs...)
-end
-
-function PetrovGalerkinReduction(args...;strategy=LSPG(),kwargs...)
-  reduction = Reduction(args...;kwargs...)
-  PetrovGalerkinReduction(reduction,strategy)
-end
-
 function Reduction(strategy::PGStrategy,args...;kwargs...)
   PetrovGalerkinReduction(args...;strategy=strategy,kwargs...)
 end
-
-const LSPGReduction{A,B,R<:Reduction{A,B}} = PetrovGalerkinReduction{LSPG,A,B,R}
-
-get_reduction(r::PetrovGalerkinReduction) = r.reduction
-ReductionStyle(r::PetrovGalerkinReduction) = ReductionStyle(get_reduction(r))
-NormStyle(r::PetrovGalerkinReduction) = NormStyle(get_reduction(r))
-ParamDataStructures.num_params(r::PetrovGalerkinReduction) = num_params(get_reduction(r))
 
 """
     abstract type HyperReduction{A} <: Reduction{A,EuclideanNorm} end

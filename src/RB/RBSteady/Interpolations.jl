@@ -10,7 +10,11 @@ Online evaluation of the coefficients of a hyper-reduction. Subtypes:
 """
 abstract type Interpolation end
 
-Interpolation(args...) = @abstractmethod
+function Interpolation(red::HyperReduction,a::Projection,args...)
+  isnull(a) && return EmptyInterpolation(a)
+  f = interpolation_style(red)
+  f(red,a,args...)
+end
 
 get_integration_cells(a::Interpolation) = Int32[]
 get_cell_idofs(a::Interpolation) = empty_table(Int,Int32,0)
@@ -19,6 +23,11 @@ get_interpolation_dofs(a::Interpolation) = Int64[]
 function FESpaces.interpolate!(cache::AbstractArray,a::Interpolation,x::Any)
   cache
 end
+
+interpolation_style(::HyperReduction) = @abstractmethod
+interpolation_style(::DEIMHyperReduction) = DEIMInterpolation
+interpolation_style(::SOPTHyperReduction) = SOPTInterpolation
+interpolation_style(::RBFHyperReduction) = RBFInterpolation
 
 # Empty interpolation
 
@@ -47,22 +56,17 @@ struct GreedyInterpolation{A,B<:IntegrationDomain} <: Interpolation
   domain::B
 end
 
-for (T,f) in zip((:DEIMHyperReduction,:SOPTHyperReduction),(:DEIM,:SOPT))
+for (f,g) in zip((:DEIMInterpolation,:SOPTInterpolation),(:DEIM,:SOPT))
   @eval begin
-    function Interpolation(red::$T,a::Projection,args...)
-      isnull(a) && return EmptyInterpolation(a)
-      GreedyInterpolation(red,a,args...)
-    end
-
-    function GreedyInterpolation(red::$T,a::Projection,trian,test)
-      rows,interp = $f(a)
+    function $f(::HyperReduction,a::Projection,trian,test)
+      rows,interp = $g(a)
       factor = lu(interp)
       domain = IntegrationDomain(trian,test,rows)
       GreedyInterpolation(factor,domain)
     end
 
-    function GreedyInterpolation(red::$T,a::Projection,trian,trial,test)
-      (rows,cols),interp = $f(a)
+    function $f(::HyperReduction,a::Projection,trian,trial,test)
+      (rows,cols),interp = $g(a)
       factor = lu(interp)
       domain = IntegrationDomain(trian,trial,test,rows,cols)
       GreedyInterpolation(factor,domain)
@@ -90,11 +94,6 @@ Radial basis function interpolator of the coefficients, in the parameter space
 """
 struct RBFInterpolation{A<:Interpolator} <: Interpolation
   interpolation::A
-end
-
-function Interpolation(red::RBFHyperReduction,a::Projection,args...)
-  isnull(a) && return EmptyInterpolation(a)
-  RBFInterpolation(red,a,args...)
 end
 
 function RBFInterpolation(red::RBFHyperReduction,a::Projection,s::Snapshots)
@@ -235,18 +234,18 @@ function EmptyInterpolation(a::BlockProjection)
   BlockInterpolation(array)
 end
 
-for T in (:DEIMHyperReduction,:SOPTHyperReduction)
+for f in (:DEIMInterpolation,:SOPTInterpolation)
   @eval begin
-    function GreedyInterpolation(red::$T,a::BlockProjection,trian,test)
+    function $f(red::HyperReduction,a::BlockProjection,trian,test)
       array = map(axes(a.array,1)) do i
-        GreedyInterpolation(red,a.array[i],trian,test[i])
+        $f(red,a.array[i],trian,test[i])
       end
       BlockInterpolation(array)
     end
 
-    function GreedyInterpolation(red::$T,a::BlockProjection,trian,trial,test)
+    function $f(red::HyperReduction,a::BlockProjection,trian,trial,test)
       array = map(Iterators.product(axes(a.array)...)) do (i,j)
-        GreedyInterpolation(red,a.array[i,j],trian,trial[j],test[i])
+        $f(red,a.array[i,j],trian,trial[j],test[i])
       end
       BlockInterpolation(array)
     end

@@ -2,9 +2,33 @@ Base.@propagate_inbounds function RBSteady.contraction(
   factor1::AbstractArray{S,3},
   factor2::AbstractArray{U,3},
   combine::TimeCombination
-  ) where {T,S,U}
+  ) where {S,U}
 
-  #TODO
+  @check size(factor1,2) == size(factor2,2)
+  Nt = size(factor1,2)
+  B = reshape(permutedims(factor1,(2,1,3)),Nt,size(factor1,1)*size(factor1,3))
+  C = reshape(permutedims(factor2,(2,1,3)),Nt,size(factor2,1)*size(factor2,3))
+  θ = get_coefficients(combine,Nt)
+  SU = promote_type(S,U)
+  tmp = zeros(SU,Nt,size(C,2))
+  @inbounds for iC in axes(C,2)
+    for m = 1:Nt
+      t = zero(SU)
+      γmax = min(length(θ),m)
+      for γ = 1:γmax
+        t += θ[γ]*C[m-γ+1,iC]
+      end
+      tmp[m,iC] = t
+    end
+  end
+  BC = zeros(SU,Nt,size(B,2),size(C,2))
+  @inbounds for iC in axes(C,2), iB in axes(B,2), m in 1:Nt
+    BC[m,iB,iC] = B[m,iB]*tmp[m,iC]
+  end
+  s1,s2 = size(factor1,1),size(factor1,3)
+  s3,s4 = size(factor2,1),size(factor2,3)
+  BCp = permutedims(reshape(BC,Nt,s1,s2,s3,s4),(1,2,4,3,5))
+  return BCp
 end
 
 Base.@propagate_inbounds function RBSteady.contraction(
