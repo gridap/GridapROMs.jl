@@ -406,6 +406,81 @@ function ParamDataStructures.parameterise(op::RBOperator{LinearNonlinearParamEq}
   LinNonlinParamOperator(op_lin,op_nlin,syscache_lin)
 end
 
+# LSPG
+
+function ROMOperator(
+  op::ParamOperator,
+  trial::RBSpace,
+  test::RBSpace,
+  lhs::AffineContribution,
+  rhs::LSPGResidualContribution
+  )
+
+  RBOperator(op,trial,test,lhs,rhs)
+end
+
+function Algebra.residual!(
+  b::HRParamArray,
+  op::RBOperator{O,A,<:LSPGResidualContribution} where A,
+  r::Realisation,
+  u::AbstractVector,
+  paramcache
+  ) where O
+
+  fill!(b,zero(eltype(b)))
+
+  uh = EvaluationFunction(paramcache.trial,u)
+  trial = get_trial(op)
+  du = get_trial_fe_basis(trial)
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  rhs = get_rhs(op)
+  res_terms = rhs.res_terms
+  jac_cross = rhs.jac_cross
+
+  res_fecache,jac_fecache = b.fecache.res,b.fecache.jac
+  res_coeff,jac_coeff = b.coeff.res,b.coeff.jac
+
+  dc_res = get_res(op)(r,uh,v)
+  for strian in get_domains(res_terms)
+    bstrian = res_fecache[strian]
+    interp = get_interpolation(res_terms[strian])
+    vecdata = collect_cell_hr_vector(test,dc_res,strian,interp)
+    assemble_hr_array_add!(bstrian,vecdata...)
+    lspg_compute_coeff_mixed!(res_coeff[strian],res_terms[strian],bstrian,r)
+  end
+
+  dc_jac = get_jac(op)(r,uh,du,v)
+  for strian in get_domains(jac_cross)
+    Astrian = jac_fecache[strian]
+    interp = get_interpolation(jac_cross[strian])
+    matdata = collect_cell_hr_matrix(trial,test,dc_jac,strian,interp)
+    assemble_hr_array_add!(Astrian,matdata...)
+    lspg_compute_coeff_mixed!(jac_coeff[strian],get_basis(jac_cross[strian]).parent,Astrian,r)
+  end
+
+  hypred = b.hypred
+  fill!(hypred,zero(eltype(hypred)))
+  for tj in get_domains(jac_cross)
+    basisj = get_basis(jac_cross[tj])
+    cj = jac_coeff[tj]
+    offs = basisj.offsets
+    for tr in get_domains(basisj.terms)
+      entries = basisj.terms[tr]
+      crfull = res_coeff[tr]
+      for (i,j,M) in entries
+        cij = lspg_coeff_block(cj,i,j)
+        cri = lspg_coeff_block1(crfull,i)
+        roff,rj = offs[j],offs[j+1]-offs[j]
+        lspg_res_combine!(hypred,M,cij,cri,roff,rj)
+      end
+    end
+  end
+
+  return b
+end
+
 # local
 
 get_local(b::Bundle,μ::AbstractVector) = Bundle(get_local(b.linear,μ),get_local(b.nonlinear,μ))

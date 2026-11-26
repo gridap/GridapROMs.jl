@@ -1,3 +1,16 @@
+function EmptyLSPGProjection(red::Reduction,s,trian,test::RBSpace)
+  proj_basis = EmptyReducedProjection(test)
+  interp = EmptyInterpolation(proj_basis)
+  return HRProjection(proj_basis,red,interp)
+end
+
+function EmptyLSPGProjection(red::Reduction,s,trian,test::MultiFieldRBSpace)
+  array = map(1:num_fields(test)) do I
+    EmptyLSPGProjection(red,s,trian,test[i])
+  end
+  BlockHRProjection(array)
+end
+
 function EmptyLSPGProjection(red::Reduction,s,trian,trial::RBSpace,test::RBSpace)
   proj_basis = EmptyReducedProjection(trial,test)
   interp = EmptyInterpolation(proj_basis)
@@ -11,11 +24,27 @@ function EmptyLSPGProjection(red::Reduction,s,trian,trial::MultiFieldRBSpace,tes
   BlockHRProjection(array)
 end
 
+function LSPGProjection(red::Reduction,s,trian,test)
+  basis = projection(get_reduction(red),s)
+  interp = Interpolation(red,basis,trian,test)
+  return HRProjection(basis,red,interp)
+end
+
 function LSPGProjection(red::Reduction,s,trian,trial,test)
   basis = projection(get_reduction(red),s)
   proj_basis = project(basis,trial)
   interp = Interpolation(red,basis,trian,trial,test)
   return HRProjection(proj_basis,red,interp)
+end
+
+function LSPGProjection(red::NoHyperReduction,s,trian,test)
+  msg = """
+    hypred_strategy=:none (exact, full online reassembly) is incompatible with
+    LSPG: it relies on there being no fixed set of empirical modes to pair
+    offline, which is the opposite of what the LSPG cross-contraction here
+    needs. Use :deim, :sopt or :rbf instead.
+  """
+  @notimplemented msg
 end
 
 function LSPGProjection(red::NoHyperReduction,s,trian,trial,test)
@@ -28,11 +57,22 @@ function LSPGProjection(red::NoHyperReduction,s,trian,trial,test)
   @notimplemented msg
 end
 
+function LSPGProjection(red::AffineHyperReduction,s,trian,test)
+  basis = projection(get_reduction(red),s)
+  interp = Interpolation(red,basis,s)
+  return HRProjection(basis,red,interp)
+end
+
 function LSPGProjection(red::AffineHyperReduction,s,trian,trial,test)
-  basis = GalerkinProjectable(s)
-  proj_basis = project(basis,trial)
-  interp = EmptyInterpolation(basis)
-  return HRProjection(proj_basis,red,interp)
+  basis = projection(get_reduction(red),s)
+  interp = Interpolation(red,basis,s)
+  return HRProjection(basis,red,interp)
+end
+
+function LSPGProjection(red::RBFHyperReduction,s,trian,test)
+  basis = projection(get_reduction(red),s)
+  interp = Interpolation(red,basis,s)
+  return HRProjection(basis,red,interp)
 end
 
 function LSPGProjection(red::RBFHyperReduction,s,trian,trial,test)
@@ -78,13 +118,21 @@ end
       offsets::Vector{Int}
     end
 
-Offline-precomputed cross structure pairing the (unchanged) empirical Jacobian
-compression `parent` (an ordinary `GenericHRProjection`/`BlockHRProjection`,
-kept around solely to compute its own hyper-reduction coefficients online)
-against every other contribution sharing its physical row space. `terms` maps
-a domain `t` to a `Vector` of `(i,j,j′,M)` tuples (see [`lspg_jj_entries`](@ref)).
-`offsets` locates each trial field's reduced dofs in the final, flat,
-`offsets[end] × offsets[end]`-shaped reduced Jacobian.
+Offline-precomputed cross structure pairing an (unchanged) empirical
+compression `parent` (kept around solely to compute its own hyper-reduction
+coefficients online) against every other contribution sharing its physical
+row space. `offsets` locates each trial field's reduced dofs in the final,
+flat, `offsets[end]`-sized reduced quantity. Used in two places, distinguished
+only by the type of `parent`:
+
+- jacobian-jacobian pairing ([`LSPGJacProjection`](@ref)): `parent` is an
+  ordinary per-domain `GenericHRProjection`/`BlockHRProjection` Jacobian
+  compression, and `terms` maps a domain `t` to a `Vector` of `(i,j,j′,M)`
+  tuples (see [`lspg_jj_entries`](@ref)).
+- jacobian-residual pairing ([`LSPGResProjection`](@ref)): `parent` is itself
+  an already jacobian-jacobian-paired [`LSPGJacProjection`](@ref), and `terms`
+  maps a domain `t` to a `Vector` of `(i,j,M)` tuples (see
+  [`lspg_jr_entries`](@ref)).
 """
 struct LSPGReducedProjection{P} <: Projection
   parent::P
@@ -103,11 +151,7 @@ const LSPGReducedMatProjection = LSPGReducedProjection{<:GenericHRProjection{<:H
 const BlockLSPGReducedMatProjection = LSPGReducedProjection{<:BlockHRProjection{<:HyperReduction,<:ReducedMatProjection}}
 const AbstractLSPGReducedMatProjection = Union{LSPGReducedMatProjection,BlockLSPGReducedMatProjection}
 
-const LSPGReducedVecProjection = LSPGReducedProjection{<:GenericHRProjection{<:HyperReduction,<:ReducedVecProjection}}
-const BlockLSPGReducedVecProjection = LSPGReducedProjection{<:BlockHRProjection{<:HyperReduction,<:ReducedVecProjection}}
-const AbstractLSPGReducedVecProjection = Union{LSPGReducedVecProjection,BlockLSPGReducedVecProjection}
-
-const LSPGJacProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection,<:Interpolation}
+const LSPGJacProjection = GenericHRProjection{<:HyperReduction,<:AbstractLSPGReducedMatProjection,<:Interpolation}
 
 projection_eltype(a::LSPGJacProjection) = projection_eltype(get_basis(a))
 allocate_coefficient(a::LSPGJacProjection) = allocate_coefficient(get_basis(a))
@@ -189,99 +233,9 @@ function FESpaces.interpolate!(
   return lspg_jac_assemble!(hypred,coeff,a)
 end
 
-# residual: raw (unreduced, undotted) empirical compression per residual
-# contribution, paired against every jacobian contribution
+const LSPGResProjection = GenericHRProjection{<:HyperReduction,<:LSPGReducedProjection{<:LSPGJacProjection},<:Interpolation}
 
-function EmptyLSPGResidualProjection(red::Reduction,s,trian,test::RBSpace)
-  proj_basis = EmptyReducedProjection(test)
-  interp = EmptyInterpolation(proj_basis)
-  return HRProjection(proj_basis,red,interp)
-end
-
-function EmptyLSPGResidualProjection(red::Reduction,s,trian,test::MultiFieldRBSpace)
-  array = map(1:num_fields(test)) do I
-    EmptyLSPGResidualProjection(red,s,trian,test[i])
-  end
-  BlockHRProjection(array)
-end
-
-function LSPGResidualProjection(red::Reduction,s,trian,test)
-  basis = projection(get_reduction(red),s)
-  interp = Interpolation(red,basis,trian,test)
-  return HRProjection(basis,red,interp)
-end
-
-function LSPGResidualProjection(red::NoHyperReduction,s,trian,test)
-  msg = """
-    hypred_strategy=:none (exact, full online reassembly) is incompatible with
-    LSPG: it relies on there being no fixed set of empirical modes to pair
-    offline, which is the opposite of what the LSPG cross-contraction here
-    needs. Use :deim, :sopt or :rbf instead.
-  """
-  @notimplemented msg
-end
-
-function LSPGResidualProjection(red::RBFHyperReduction,s,trian,test)
-  basis = projection(get_reduction(red),s)
-  interp = Interpolation(red,basis,s)
-  return HRProjection(basis,red,interp)
-end
-
-function reduced_lspg_residual_form(red::Reduction,s,trian,test)
-  isempty(s) && return EmptyLSPGResidualProjection(red,s,trian,test)
-  LSPGResidualProjection(red,s,trian,test)
-end
-
-# jacobian-residual cross entries: (i,j,M), i = shared physical row id,
-# j = jacobian's trial field id, M = (rⱼ, mᵢⱼ*mᵢres)
-
-function lspg_jr_entries(a::GenericHRProjection,b::GenericHRProjection)
-  (isnull(a) || isnull(b)) && return Tuple{Int,Int,Matrix}[]
-  M = lspg_cross(get_basis(get_basis(a)),get_basis(get_basis(b)))
-  return [(1,1,M)]
-end
-
-function lspg_jr_entries(a::BlockHRProjection,b::BlockHRProjection)
-  ni,nj = size(a)
-  @check size(b,1) == ni
-  entries = Tuple{Int,Int,Matrix}[]
-  for i in 1:ni, j in 1:nj
-    aij,bi = a[i,j],b[i]
-    (isnull(aij) || isnull(bi)) && continue
-    M = lspg_cross(get_basis(get_basis(aij)),get_basis(get_basis(bi)))
-    push!(entries,(i,j,M))
-  end
-  return entries
-end
-
-"""
-    struct LSPGResidualReducedProjection{P} <: Projection
-      parent::P
-      terms::Contribution
-      offsets::Vector{Int}
-    end
-
-Analogous to [`LSPGReducedProjection`](@ref), pairing a jacobian contribution's
-(unchanged) empirical compression `parent` against every residual contribution
-"""
-struct LSPGResidualReducedProjection{P} <: Projection
-  parent::P
-  terms::Contribution
-  offsets::Vector{Int}
-end
-
-get_basis(a::LSPGResidualReducedProjection) = a
-CellData.get_domains(a::LSPGResidualReducedProjection) = get_domains(a.terms)
-Base.getindex(a::LSPGResidualReducedProjection,t...) = a.terms[t...]
-projection_eltype(a::LSPGResidualReducedProjection) = projection_eltype(a.parent)
-allocate_coefficient(a::LSPGResidualReducedProjection) = allocate_coefficient(a.parent)
-allocate_coefficient(a::LSPGResidualReducedProjection,r::AbstractRealisation) = allocate_coefficient(a.parent,r)
-
-const LSPGResProjection = GenericHRProjection{<:HyperReduction,<:LSPGResidualReducedProjection,<:Interpolation}
-
-projection_eltype(a::LSPGResProjection) = projection_eltype(get_basis(a))
-allocate_coefficient(a::LSPGResProjection) = allocate_coefficient(get_basis(a))
-allocate_coefficient(a::LSPGResProjection,r::AbstractRealisation) = allocate_coefficient(get_basis(a),r)
+get_basis(a::LSPGResProjection) = get_basis(get_basis(a))
 
 function pair_residual(a_jac,res_terms::AffineContribution)
   terms = contribution(get_domains(res_terms)) do tr
@@ -319,19 +273,33 @@ function lspg_residual(
     resdata = _prepare_residual(solver,op,s)
     res_terms = contribution(get_domains_res(op)) do trian
       res = _residual_for_trian!(resdata,op,trian)
-      reduced_lspg_residual_form(res_red,res,trian,red_test)
+      reduced_lspg_form(res_red,res,trian,red_test)
     end
     offsets = lspg_offsets(red_trial)
     jac_cross = contribution(get_domains(lspg_test)) do trian
       a = lspg_test[trian]
       terms = pair_residual(a,res_terms)
-      basis = LSPGResidualReducedProjection(a,terms,offsets)
+      basis = LSPGReducedProjection(a,terms,offsets)
       HRProjection(get_style(a),basis,get_interpolation(a))
     end
   end
   red_res = LSPGResidualContribution(res_terms,jac_cross)
   set_residual_tracker!(solver,t)
   return red_res
+end
+
+function reduced_weak_form(
+  solver::RBSolver{<:Any,<:Any,<:LSPGReduction},
+  op::ParamOperator,
+  red_trial::RBSpace,
+  red_test::RBSpace,
+  s::AbstractSnapshots
+  )
+
+  lspg_test = lspg_space(solver,op,red_trial,red_test,s)
+  red_jac = lspg_jacobian(solver,op,red_trial,lspg_test,s)
+  red_res = lspg_residual(solver,op,red_trial,red_test,lspg_test,s)
+  return red_jac,red_res
 end
 
 struct LSPGResidualCache{A,B}
@@ -371,100 +339,7 @@ function lspg_res_combine!(hypred,M::AbstractMatrix,cj,cr,roff::Int,rj::Int)
   return hypred
 end
 
-function Algebra.residual!(
-  b::HRParamArray,
-  op::RBOperator{O,A,<:LSPGResidualContribution} where A,
-  r::Realisation,
-  u::AbstractVector,
-  paramcache
-  ) where O
-
-  fill!(b,zero(eltype(b)))
-
-  uh = EvaluationFunction(paramcache.trial,u)
-  trial = get_trial(op)
-  du = get_trial_fe_basis(trial)
-  test = get_test(op)
-  v = get_fe_basis(test)
-
-  rhs = get_rhs(op)
-  res_terms = rhs.res_terms
-  jac_cross = rhs.jac_cross
-
-  res_fecache,jac_fecache = b.fecache.res,b.fecache.jac
-  res_coeff,jac_coeff = b.coeff.res,b.coeff.jac
-
-  dc_res = get_res(op)(r,uh,v)
-  for strian in get_domains(res_terms)
-    bstrian = res_fecache[strian]
-    interp = get_interpolation(res_terms[strian])
-    vecdata = collect_cell_hr_vector(test,dc_res,strian,interp)
-    assemble_hr_array_add!(bstrian,vecdata...)
-    lspg_compute_coeff_mixed!(res_coeff[strian],res_terms[strian],bstrian,r)
-  end
-
-  dc_jac = get_jac(op)(r,uh,du,v)
-  for strian in get_domains(jac_cross)
-    Astrian = jac_fecache[strian]
-    interp = get_interpolation(jac_cross[strian])
-    matdata = collect_cell_hr_matrix(trial,test,dc_jac,strian,interp)
-    assemble_hr_array_add!(Astrian,matdata...)
-    lspg_compute_coeff_mixed!(jac_coeff[strian],get_basis(jac_cross[strian]).parent,Astrian,r)
-  end
-
-  hypred = b.hypred
-  fill!(hypred,zero(eltype(hypred)))
-  for tj in get_domains(jac_cross)
-    basisj = get_basis(jac_cross[tj])
-    cj = jac_coeff[tj]
-    offs = basisj.offsets
-    for tr in get_domains(basisj.terms)
-      entries = basisj.terms[tr]
-      crfull = res_coeff[tr]
-      for (i,j,M) in entries
-        cij = lspg_coeff_block(cj,i,j)
-        cri = lspg_coeff_block1(crfull,i)
-        roff,rj = offs[j],offs[j+1]-offs[j]
-        lspg_res_combine!(hypred,M,cij,cri,roff,rj)
-      end
-    end
-  end
-
-  return b
-end
-
-function ROMOperator(
-  op::ParamOperator,
-  trial::RBSpace,
-  test::RBSpace,
-  lhs::AffineContribution,
-  rhs::LSPGResidualContribution
-  )
-
-  RBOperator(op,trial,test,lhs,rhs)
-end
-
-# entry point
-
-const PGRBSolver{A,B,C<:LSPGReduction,D,E,F} = RBSolver{A,B,C,D,E,F}
-
-function reduced_weak_form(
-  solver::PGRBSolver,
-  op::ParamOperator,
-  red_trial::RBSpace,
-  red_test::RBSpace,
-  s::AbstractSnapshots
-  )
-
-  lspg_test = lspg_space(solver,op,red_trial,red_test,s)
-  red_jac = lspg_jacobian(solver,op,red_trial,lspg_test,s)
-  red_res = lspg_residual(solver,op,red_trial,red_test,lspg_test,s)
-  return red_jac,red_res
-end
-
 # compat 
-
-Base.eltype(::Type{<:GenericProjection{A}}) where A = eltype(A)
 
 function project(a::Projection,trial::RBSpace)
   proj_basis = galerkin_projection(get_recast_basis(a),get_basis(trial))
@@ -488,8 +363,11 @@ end
 lspg_offsets(trial::RBSpace) = [0,num_reduced_dofs(trial)]
 
 function lspg_offsets(trial::MultiFieldRBSpace)
-  rs = [num_reduced_dofs(trial[j]) for j in 1:num_fields(trial)]
-  cumsum([0;rs])
+  o = zeros(Int,num_fields(trial)+1)
+  for j in 1:num_fields(trial)
+    o[j+1] = o[j] + num_reduced_dofs(trial[j])
+  end
+  o
 end
 
 function lspg_cross(x::AbstractArray{T,3},y::AbstractArray{S,3}) where {T,S}
@@ -498,8 +376,8 @@ function lspg_cross(x::AbstractArray{T,3},y::AbstractArray{S,3}) where {T,S}
   @check r == r2
   TS = promote_type(T,S)
   out = zeros(TS,r,r,m,m2)
-  @inbounds for q in 1:m2, p in 1:m
-    @views mul!(out[:,:,p,q],x[:,:,p]',y[:,:,q])
+  @inbounds @views for q in 1:m2, p in 1:m
+    mul!(out[:,:,p,q],x[:,:,p]',y[:,:,q])
   end
   reshape(out,r*r,m*m2)
 end
@@ -509,8 +387,8 @@ function lspg_cross(x::AbstractArray{T,3},y::AbstractMatrix{S}) where {T,S}
   _,m2 = size(y)
   TS = promote_type(T,S)
   out = zeros(TS,r,m,m2)
-  @inbounds for q in 1:m2, p in 1:m
-    @views mul!(out[:,p,q],x[:,:,p]',y[:,q])
+  @inbounds @views for q in 1:m2, p in 1:m
+    mul!(out[:,p,q],x[:,:,p]',y[:,q])
   end
   reshape(out,r,m*m2)
 end
@@ -539,8 +417,26 @@ function lspg_jj_entries(a::BlockHRProjection,b::BlockHRProjection)
   return entries
 end
 
-lspg_needs_cells(::GreedyInterpolation) = true
-lspg_needs_cells(::Interpolation) = false
+# jacobian-residual cross entries: (i,j,M), i = shared physical row id,
+# j = jacobian's trial field id, M = (rⱼ, mᵢⱼ*mᵢres)
+
+function lspg_jr_entries(a::GenericHRProjection,b::GenericHRProjection)
+  (isnull(a) || isnull(b)) && return Tuple{Int,Int,Matrix}[]
+  M = lspg_cross(a,b)
+  return [(1,1,M)]
+end
+
+function lspg_jr_entries(a::BlockHRProjection,b::BlockHRProjection)
+  ni,nj = size(a)
+  @check size(b,1) == ni
+  entries = Tuple{Int,Int,Matrix}[]
+  for i in 1:ni, j in 1:nj
+    aij,bi = a[i,j],b[i]
+    entry = lspg_jr_entries(aij,bi)
+    !isempty(entry) && push!(entries,entry)
+  end
+  return entries
+end
 
 lspg_compute_coeff!(coeff,a::GenericHRProjection,x) = interpolate!(coeff,get_interpolation(a),x)
 
@@ -551,13 +447,8 @@ function lspg_compute_coeff!(coeff,a::BlockHRProjection,x)
   return coeff
 end
 
-# same as above, but used where a contribution's interpolation may need the
-# realisation `r` instead of gathered cell data `x` (e.g. :rbf, or a trivially
-# null/empty block): decided per leaf GenericHRProjection, never at the
-# (possibly mixed) BlockHRProjection level
-
 function lspg_compute_coeff_mixed!(coeff,a::GenericHRProjection,x,r)
-  if lspg_needs_cells(get_interpolation(a))
+  if isa(get_interpolation(a),GreedyInterpolation)
     interpolate!(coeff,get_interpolation(a),x)
   else
     interpolate!(coeff,get_interpolation(a),r)
