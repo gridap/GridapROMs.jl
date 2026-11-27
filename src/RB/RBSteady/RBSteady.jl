@@ -82,6 +82,9 @@ export ReductionStyle
 export NoReductionStyle
 export PSVDRank
 export TTSVDRanks
+export CompressionStyle
+export GlobalCompression
+export LocalCompression
 export AssembleOperator
 export assemble_operator
 export NormStyle
@@ -147,10 +150,10 @@ include("TTLinearAlgebra.jl")
 
 export ROMSolver
 export RBSolver
-export GlobalRBSolver
-export LocalRBSolver
 export get_fe_solver
 export get_reduced_solver
+export global_solve
+export local_solve
 export solution_snapshots
 export update_rom_tracker!
 include("RBSolvers.jl")

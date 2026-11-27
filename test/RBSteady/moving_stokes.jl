@@ -14,7 +14,7 @@ using GridapROMs.RBSteady
 using GridapROMs.Extensions
 
 import Gridap.Geometry: push_normal
-import GridapROMs.RBSteady: change_context
+import GridapROMs.RBSteady: change_compression
 import Gridap.Helpers: @notimplementedif
 
 method = :pod
@@ -133,7 +133,7 @@ function def_fe_operator(μ)
 end
 
 function local_solver(rbsolver,rbop,μ,x)
-  gsolver = change_context(rbsolver)
+  gsolver = change_compression(rbsolver)
   k, = get_clusters(rbop.test)
   μsplit = cluster(μ,k)
   xsplit = cluster(x,k)

@@ -658,6 +658,19 @@ function discrete_time_derivative(
   return get_all_data(usx[K])'
 end
 
+function discrete_time_derivative(
+  a::AbstractArray{<:Any,3},
+  c::TimeCombination,
+  us0::NTuple{N,AbstractVector}
+  ) where N
+
+  s1,s2,s3 = size(a)
+  a′ = reshape(permutedims(a,(2,1,3)),s2,s1*s3)
+  ȧ′ = discrete_time_derivative(a′,c,us0)
+  ȧ = permutedims(reshape(ȧ′,s2,s1,s3),(2,1,3))
+  return ȧ
+end
+
 function discrete_time_derivative(a::TransientProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
   ûs0 = ntuple(i -> space_project(a,us0[i]),Val(N))
   proj_space = get_projection_space(a)

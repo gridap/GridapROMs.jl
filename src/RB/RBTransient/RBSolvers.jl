@@ -45,22 +45,6 @@ function RBSteady.RBSolver(
   RBSolver(fesolver,r′,residual_reduction,jacobian_reduction;tracker=RBPerformanceTracker(;verbose))
 end
 
-# a TransientPetrovGalerkinReduction only wraps a LocalReduction in its `reduction`
-# field, so it doesn't match the `Union{LocalReduction,SupremizerReduction{...}}`
-# dispatch in RBSteady that picks a LocalRBSolver; without this, a GenAlpha2
-# (second-order) + LocalReduction combination silently falls through to a
-# GlobalRBSolver, which never localizes to a cluster before projecting
-function RBSteady.RBSolver(
-  fesolver,
-  state_reduction::TransientPetrovGalerkinReduction{<:Any,<:Any,<:Any,<:LocalReduction},
-  residual_reduction,
-  jacobian_reduction;
-  kwargs...
-  )
-
-  LocalRBSolver(fesolver,state_reduction,residual_reduction,jacobian_reduction;kwargs...)
-end
-
 const TransientRBSolver{A<:ODESolver,B,C,D,E} = RBSolver{A,B,C,D,E}
 
 ParamODEs.TimeCombination(s::TransientRBSolver) = TimeCombination(get_fe_solver(s))
@@ -88,8 +72,8 @@ function RBSteady.solution_snapshots(
   return snaps
 end
 
-function Algebra.solve(
-  solver::GlobalRBSolver,
+function RBSteady.global_solve(
+  solver::RBSolver,
   op::NonlinearOperator,
   r::TransientRealisation,
   us0::Tuple{Vararg{RBParamVector}}
@@ -108,8 +92,8 @@ function Algebra.solve(
   return ODERBParamVector(x̂,us0)
 end
 
-function Algebra.solve(
-  solver::GlobalRBSolver,
+function RBSteady.global_solve(
+  solver::RBSolver,
   op::NonlinearOperator,
   r::TransientRealisation,
   us0::Tuple{Vararg{AbstractVector}}
@@ -126,11 +110,11 @@ function Algebra.solve(
     fesolver = get_fe_solver(solver)
     us0′ = add_initial_conditions(fesolver,op,r,us0′)
   end
-  solve(solver,op,r,us0′)
+  global_solve(solver,op,r,us0′)
 end
 
-function Algebra.solve(
-  solver::GlobalRBSolver,
+function RBSteady.global_solve(
+  solver::RBSolver,
   op::NonlinearOperator,
   r::TransientRealisation,
   uhs0::Tuple{Vararg{Function}}
@@ -138,17 +122,17 @@ function Algebra.solve(
 
   params = get_params(r)
   us0 = map(uh0 -> get_free_dof_values(uh0(params)),uhs0)
-  solve(solver,op,r,us0)
+  global_solve(solver,op,r,us0)
 end
 
-function Algebra.solve(
-  solver::GlobalRBSolver,
+function RBSteady.global_solve(
+  solver::RBSolver,
   op::NonlinearOperator,
   r::TransientRealisation,
   u0::Any
   )
 
-  solve(solver,op,r,(u0,))
+  global_solve(solver,op,r,(u0,))
 end
 
 # local solver

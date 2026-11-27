@@ -40,6 +40,7 @@ function TimeMarchingReduction(coupling::AssembleOperator,args...;supr_tol=1e-2,
   SupremizerReduction(reduction,coupling,supr_tol)
 end
 
+RBSteady.CompressionStyle(r::TimeMarchingReduction) = CompressionStyle(r.reduction)
 RBSteady.ReductionStyle(r::TimeMarchingReduction) = ReductionStyle(r.reduction)
 RBSteady.NormStyle(r::TimeMarchingReduction) = NormStyle(r.reduction)
 ParamDataStructures.num_params(r::TimeMarchingReduction) = num_params(r.reduction)
@@ -67,6 +68,7 @@ function KroneckerReduction(r::AbstractVector{<:LocalReduction})
   LocalReduction(r′,nc)
 end
 
+RBSteady.CompressionStyle(r::KroneckerReduction) = CompressionStyle(first(r.reductions))
 RBSteady.ReductionStyle(r::KroneckerReduction) = ReductionStyle(first(r.reductions))
 RBSteady.NormStyle(r::KroneckerReduction) = NormStyle(first(r.reductions))
 ParamDataStructures.num_params(r::KroneckerReduction) = num_params(first(r.reductions))
@@ -87,6 +89,7 @@ struct SequentialReduction{A,B} <: TransientReduction{A,B}
 end
 
 RBSteady.get_reduction(r::SequentialReduction) = r.reduction
+RBSteady.CompressionStyle(r::SequentialReduction) = CompressionStyle(r.reduction)
 RBSteady.ReductionStyle(r::SequentialReduction) = ReductionStyle(r.reduction)
 RBSteady.NormStyle(r::SequentialReduction) = NormStyle(r.reduction)
 ParamDataStructures.num_params(r::SequentialReduction) = num_params(r.reduction)
@@ -165,6 +168,7 @@ const TransientLSPGReduction{A,B,R<:Reduction{A,B}} = TransientPetrovGalerkinRed
 const TransientTDPGReduction{A,B,R<:Reduction{A,B}} = TransientPetrovGalerkinReduction{<:PetrovTimeDerivative,A,B,R}
 
 RBSteady.get_reduction(r::TransientPetrovGalerkinReduction) = r.reduction
+RBSteady.CompressionStyle(r::TransientPetrovGalerkinReduction) = CompressionStyle(r.reduction)
 RBSteady.ReductionStyle(r::TransientPetrovGalerkinReduction) = ReductionStyle(r.reduction)
 RBSteady.NormStyle(r::TransientPetrovGalerkinReduction) = NormStyle(r.reduction)
 ParamDataStructures.num_params(r::TransientPetrovGalerkinReduction) = num_params(r.reduction)
@@ -323,17 +327,16 @@ function TransientHyperReduction(
   TransientDEIMHyperReduction(combination,red_style;kwargs...)
 end
 
-function TransientHyperReduction(
-  combination::TimeCombination,
-  reduction::SupremizerReduction,
-  args...;kwargs...
-  )
+for T in (:SupremizerReduction,:TransientPetrovGalerkinReduction)
+  @eval begin
+    function TransientHyperReduction(combination::TimeCombination,reduction::$T,args...;kwargs...)
+      TransientHyperReduction(combination,get_reduction(reduction),args...;kwargs...)
+    end
 
-  TransientHyperReduction(combination,get_reduction(reduction),args...;kwargs...)
-end
-
-function TransientHyperReduction(reduction::SupremizerReduction,args...;kwargs...)
-  TransientHyperReduction(get_reduction(reduction),args...;kwargs...)
+    function TransientHyperReduction(reduction::$T,args...;kwargs...)
+      TransientHyperReduction(get_reduction(reduction),args...;kwargs...)
+    end
+  end
 end
 
 function TransientHyperReduction(combination::TimeCombination,r::LocalReduction,args...;ncentroids=num_centroids(r),kwargs...)

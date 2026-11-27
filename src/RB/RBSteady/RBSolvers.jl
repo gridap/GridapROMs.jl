@@ -1,7 +1,3 @@
-abstract type SolverContext end
-struct GlobalContext <: SolverContext end
-struct LocalContext <: SolverContext end
-
 """
     abstract type ROMSolver <: GridapType end
 
@@ -10,13 +6,12 @@ Supertype of the solvers of reduced order models. See [`RBSolver`](@ref)
 abstract type ROMSolver <: GridapType end
 
 """
-    struct RBSolver{A,B,C,D,E,F} <: ROMSolver
+    struct RBSolver{A,B,C,D,E} <: ROMSolver
       fesolver::A
-      context::B
-      state_reduction::C
-      residual_reduction::D
-      jacobian_reduction::E
-      tracker::F
+      state_reduction::B
+      residual_reduction::C
+      jacobian_reduction::D
+      tracker::E
     end
 
 Wrapper around a FE solver (e.g. `NonlinearSolver` or `ODESolver` in [`Gridap`](@ref)) with
@@ -35,8 +30,6 @@ reduced order model where
 Fields:
 
 - `fesolver`: solver used to compute the full-order (FE) solutions/snapshots
-- `context`: either `GlobalContext` (a [`GlobalRBSolver`](@ref)) or `LocalContext`
-  (a [`LocalRBSolver`](@ref), used for cluster-local ROMs)
 - `state_reduction`: `Reduction` strategy compressing state snapshots into the
   reduced subspace (e.g. `tol`/`nparams` for TPOD or TT-SVD live here)
 - `residual_reduction`, `jacobian_reduction`: `HyperReduction` strategies
@@ -65,70 +58,23 @@ populated during the offline/online phases (through [`set_subspace_tracker!`](@r
 [`update_rom_tracker!`](@ref)); the (relative) error of an online solve against a
 full-order reference is instead computed on demand with [`rom_performance`](@ref).
 """
-struct RBSolver{A,B,C,D,E,F} <: ROMSolver
+struct RBSolver{A,B,C,D,E} <: ROMSolver
   fesolver::A
-  context::B
-  state_reduction::C
-  residual_reduction::D
-  jacobian_reduction::E
-  tracker::F
+  state_reduction::B
+  residual_reduction::C
+  jacobian_reduction::D
+  tracker::E
 end
 
 function RBSolver(
   fesolver,
-  context::SolverContext,
   state_reduction,
   residual_reduction,
   jacobian_reduction;
   tracker=RBPerformanceTracker()
   )
 
-  RBSolver(fesolver,context,state_reduction,residual_reduction,jacobian_reduction,tracker)
-end
-
-"""
-    const GlobalRBSolver{A,C,D,E} = RBSolver{A,GlobalContext,C,D,E}
-
-[`RBSolver`](@ref) computing a single (global) reduced operator
-"""
-const GlobalRBSolver{A,C,D,E} = RBSolver{A,GlobalContext,C,D,E}
-
-function GlobalRBSolver(fesolver,args...;kwargs...)
-  RBSolver(fesolver,GlobalContext(),args...;kwargs...)
-end
-
-function RBSolver(
-  fesolver,
-  state_reduction,
-  residual_reduction,
-  jacobian_reduction;
-  kwargs...
-  )
-
-  GlobalRBSolver(fesolver,state_reduction,residual_reduction,jacobian_reduction;kwargs...)
-end
-
-"""
-    const LocalRBSolver{A,C,D,E} = RBSolver{A,LocalContext,C,D,E}
-
-[`RBSolver`](@ref) computing local reduced operators, one per cluster of the parameter
-space. Built automatically from a [`LocalReduction`](@ref)
-"""
-const LocalRBSolver{A,C,D,E} = RBSolver{A,LocalContext,C,D,E}
-
-function LocalRBSolver(fesolver,args...;kwargs...)
-  RBSolver(fesolver,LocalContext(),args...;kwargs...)
-end
-
-function RBSolver(
-  fesolver,
-  state_reduction::Union{LocalReduction,SupremizerReduction{A,B,<:LocalReduction} where {A,B}},
-  residual_reduction,
-  jacobian_reduction;
-  kwargs...
-  )
-
-  LocalRBSolver(fesolver,state_reduction,residual_reduction,jacobian_reduction;kwargs...)
+  RBSolver(fesolver,state_reduction,residual_reduction,jacobian_reduction,tracker)
 end
 
 function RBSolver(
@@ -190,14 +136,6 @@ offline_params(s::RBSolver) = 1:num_offline_params(s)
 res_params(s::RBSolver) = 1:num_res_params(s)
 jac_params(s::RBSolver) = 1:num_jac_params(s)
 
-function change_context(s::GlobalRBSolver)
-  LocalRBSolver(get_fe_solver(s),get_state_reduction(s),get_residual_reduction(s),get_jacobian_reduction(s),s.tracker)
-end
-
-function change_context(s::LocalRBSolver)
-  GlobalRBSolver(get_fe_solver(s),get_state_reduction(s),get_residual_reduction(s),get_jacobian_reduction(s),s.tracker)
-end
-
 for f in (:set_fom_tracker!,:set_rom_tracker!,:set_subspace_tracker!,:set_jacobian_tracker!,:set_residual_tracker!,
           :update_fom_tracker!,:update_rom_tracker!,:update_subspace_tracker!,:update_jacobian_tracker!,:update_residual_tracker!)
   @eval begin
@@ -257,7 +195,15 @@ end
 
 # solvers
 
-function Algebra.solve(solver::GlobalRBSolver,op::NonlinearOperator,r::Realisation)
+function Algebra.solve(solver::RBSolver,op::NonlinearOperator,r::AbstractRealisation,args...)
+  if CompressionStyle(get_state_reduction(solver)) == LocalCompression()
+    local_solve(solver,op,r,args...)
+  else
+    global_solve(solver,op,r,args...)
+  end
+end
+
+function global_solve(solver::RBSolver,op::NonlinearOperator,r::Realisation)
   trial = get_trial(op)(r)
   x̂ = zero_free_values(trial)
 
@@ -272,12 +218,11 @@ function Algebra.solve(solver::GlobalRBSolver,op::NonlinearOperator,r::Realisati
   return x̂
 end
 
-function Algebra.solve(solver::LocalRBSolver,op::NonlinearOperator,r::AbstractRealisation,args...)
-  gsolver = change_context(solver)
+function local_solve(solver::RBSolver,op::NonlinearOperator,r::AbstractRealisation,args...)
   x̂vec = map(get_params(r)) do _μ
     opμ = get_local(op,_μ)
     μ = to_realisation(r,_μ)
-    solve(gsolver,opμ,μ,args...)
+    global_solve(solver,opμ,μ,args...)
   end
   x̂ = to_param_array(r,x̂vec)
   return x̂

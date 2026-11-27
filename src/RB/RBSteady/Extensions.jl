@@ -40,10 +40,10 @@ end
 function remove_extension(s::RBSolver{<:ExtensionSolver})
   RBSolver(
     s.solver.solver,
-    s.context,
     s.state_reduction,
     s.residual_reduction,
-    s.jacobian_reduction
+    s.jacobian_reduction,
+    s.tracker
   )
 end
 

@@ -101,9 +101,8 @@ size(get_basis(rbop.trial.subspace),2), rom_performance(rbsolver,rbop,x,x̂).err
 
 local_reduction = Reduction(1e-3,H1();nparams=100,compression=:local,ncentroids=4)
 
-# This is a [`LocalReduction`](@ref GridapROMs.RBSteady.LocalReduction) wrapping the POD reduction. The [`RBSolver`](@ref) built
-# from it is a [`LocalRBSolver`](@ref GridapROMs.RBSteady.LocalRBSolver), and the residual and Jacobian hyper-reductions are
-# local as well:
+# This is a [`LocalReduction`](@ref GridapROMs.RBSteady.LocalReduction) wrapping the POD reduction, 
+# and the residual and Jacobian hyper-reductions are local as well:
 
 local_rbsolver = RBSolver(solver,local_reduction;nparams_res=20,nparams_jac=60,verbose=false)
 local_rbop = reduced_operator(local_rbsolver,feop,fesnaps)

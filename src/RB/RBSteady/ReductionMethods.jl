@@ -78,7 +78,10 @@ Base.size(r::TTSVDRanks) = (length(r.style),)
 Base.getindex(r::TTSVDRanks,i::Integer) = r.style[i]
 Base.iterate(r::TTSVDRanks,state...) = iterate(r.style,state...)
 Base.lastindex(r::TTSVDRanks) = lastindex(r.style)
-Base.repeat(r::ReductionStyle,D::Int) = TTSVDRanks(fill(r,D))
+
+abstract type CompressionStyle end
+struct GlobalCompression <: CompressionStyle end
+struct LocalCompression <: CompressionStyle end
 
 include("EnergyNorms.jl")
 
@@ -136,6 +139,7 @@ Reduction wrapped by `r` (e.g. by a [`SupremizerReduction`](@ref), a
 [`LocalReduction`](@ref) or a [`HyperReduction`](@ref)), or `r` itself
 """
 get_reduction(r::Reduction) = r
+CompressionStyle(r::Reduction) = GlobalCompression()
 ReductionStyle(r::Reduction) = @abstractmethod
 NormStyle(r::Reduction) = @abstractmethod
 ParamDataStructures.num_params(r::Reduction) = @abstractmethod
@@ -236,6 +240,7 @@ end
 
 num_centroids(r::LocalReduction) = r.ncentroids
 get_reduction(r::LocalReduction) = r.reduction
+CompressionStyle(r::LocalReduction) = LocalCompression()
 ReductionStyle(r::LocalReduction) = ReductionStyle(get_reduction(r))
 NormStyle(r::LocalReduction) = NormStyle(get_reduction(r))
 ParamDataStructures.num_params(r::LocalReduction) = num_params(get_reduction(r))
@@ -276,6 +281,7 @@ CouplingStyle(r::SupremizerReduction) = r.coupling
 get_supr_tol(r::SupremizerReduction) = r.supr_tol
 
 get_reduction(r::SupremizerReduction) = r.reduction
+CompressionStyle(r::SupremizerReduction) = CompressionStyle(get_reduction(r))
 ReductionStyle(r::SupremizerReduction) = ReductionStyle(get_reduction(r))
 NormStyle(r::SupremizerReduction) = NormStyle(get_reduction(r))
 ParamDataStructures.num_params(r::SupremizerReduction) = num_params(get_reduction(r))
@@ -337,6 +343,7 @@ end
 const LSPGReduction{A,B,R<:Reduction{A,B}} = PetrovGalerkinReduction{LSPG,A,B,R}
 
 get_reduction(r::PetrovGalerkinReduction) = r.reduction
+CompressionStyle(r::PetrovGalerkinReduction) = CompressionStyle(get_reduction(r))
 ReductionStyle(r::PetrovGalerkinReduction) = ReductionStyle(get_reduction(r))
 NormStyle(r::PetrovGalerkinReduction) = NormStyle(get_reduction(r))
 ParamDataStructures.num_params(r::PetrovGalerkinReduction) = num_params(get_reduction(r))
@@ -472,13 +479,15 @@ function HyperReduction(reduction::SupremizerReduction,args...;kwargs...)
   HyperReduction(get_reduction(reduction),args...;kwargs...)
 end
 
+function HyperReduction(reduction::PetrovGalerkinReduction,args...;kwargs...)
+  HyperReduction(get_reduction(reduction),args...;kwargs...)
+end
+
 function HyperReduction(reduction::LocalReduction;kwargs...)
   red_style = ReductionStyle(reduction)
   LocalHyperReduction(red_style;ncentroids=num_centroids(reduction),kwargs...)
 end
 
-ReductionStyle(r::HyperReduction) = ReductionStyle(get_reduction(r))
-NormStyle(r::HyperReduction) = NormStyle(get_reduction(r))
 ParamDataStructures.num_params(r::HyperReduction) = num_params(get_reduction(r))
 
 """
@@ -492,8 +501,6 @@ Hyper-reductions that do not compress residuals and Jacobians. Subtypes:
 abstract type TrivialHyperReduction <: HyperReduction{NoReductionStyle} end
 
 get_reduction(r::TrivialHyperReduction) = NoReduction()
-ReductionStyle(r::TrivialHyperReduction) = NoReductionStyle()
-NormStyle(r::TrivialHyperReduction) = EuclideanNorm()
 ParamDataStructures.num_params(r::TrivialHyperReduction) = 1
 
 """

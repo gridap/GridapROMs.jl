@@ -457,6 +457,16 @@ function projection_error(
   s::AbstractSnapshots
   )
 
+  c = CompressionStyle(get_state_reduction(solver))
+  projection_error(c,op,s)
+end
+
+function projection_error(
+  ::GlobalCompression,
+  op::ROMOperator,
+  s::AbstractSnapshots
+  )
+
   μ = get_realisation(s)
   trial = get_trial(op)(μ)
   x = get_param_data(s)
@@ -468,12 +478,11 @@ function projection_error(
 end
 
 function projection_error(
-  solver::LocalRBSolver,
+  ::LocalCompression,
   op::ROMOperator,
   s::AbstractSnapshots
   )
 
-  gsolver = change_context(solver)
   trial = get_trial(op)
   k, = get_clusters(trial)
   cs = cluster(s,k)
@@ -481,7 +490,7 @@ function projection_error(
   map(cs) do s  
     μ = get_realisation(s)
     opμ = get_local(op,first(μ))
-    projection_error(gsolver,opμ,s)
+    projection_error(GlobalCompression(),opμ,s)
   end |> mean 
 end
 
@@ -501,7 +510,22 @@ For each triangulation in the HR contributions:
 Returns `(hr_error_res,hr_error_jac)` where each is a `Tuple` with one
 `Float64` per triangulation (mean relative error over parameters).
 """
-function hr_error(solver::GlobalRBSolver,op::ROMOperator,res,jac,s)
+function hr_error(solver::RBSolver,op::ROMOperator,res,jac,s)
+  c = CompressionStyle(get_state_reduction(solver))
+  hr_error(c,op,res,jac,s)
+end
+
+function hr_error(solver::RBSolver,op::RBOperator{O,A,<:Bundle},res,jac,s) where {O,A}
+  res_lin,res_nlin = res
+  jac_lin,jac_nlin = jac
+  op_lin = get_linear_part(op)
+  op_nlin = get_nonlinear_part(op)
+  (err_res_lin,err_jac_lin) = hr_error(solver,op_lin,res_lin,jac_lin,s)
+  (err_res_nlin,err_jac_nlin) = hr_error(solver,op_nlin,res_nlin,jac_nlin,s)
+  return (err_res_lin,err_res_nlin),(err_jac_lin,err_jac_nlin)
+end
+
+function hr_error(::GlobalCompression,op::ROMOperator,res,jac,s)
   μ = get_realisation(s)
   u = get_param_data(s)
   err_res = hr_error_res(op,res,μ,u)
@@ -509,7 +533,7 @@ function hr_error(solver::GlobalRBSolver,op::ROMOperator,res,jac,s)
   return err_res,err_jac
 end
 
-function hr_error(solver::GlobalRBSolver,op::ROMOperator{<:LinearParamEq},res,jac,s)
+function hr_error(::GlobalCompression,op::ROMOperator{<:LinearParamEq},res,jac,s)
   μ = get_realisation(s)
   u = get_param_data(s) |> similar
   fill!(u,zero(eltype2(u)))
@@ -518,29 +542,16 @@ function hr_error(solver::GlobalRBSolver,op::ROMOperator{<:LinearParamEq},res,ja
   return err_res,err_jac
 end
 
-function hr_error(solver::LocalRBSolver,op::ROMOperator,res,jac,s)
+function hr_error(::LocalCompression,op::ROMOperator,res,jac,s)
   μ = get_realisation(s)
-  gsolver = change_context(solver)
   err_res,err_jac = map(enumerate(get_params(μ))) do (i,μi)
     opi = get_local(op,μi)
     si = select_snapshots(s,i)
     resi = select_snapshots(res,i)
     jaci = select_snapshots(jac,i)
-    hr_error(gsolver,opi,resi,jaci,si)
+    hr_error(GlobalCompression(),opi,resi,jaci,si)
   end |> tuple_of_arrays
   return _mean(err_res),_mean(err_jac)
-end
-
-for T in (:GlobalRBSolver,:LocalRBSolver)
-  @eval function hr_error(solver::$T,op::RBOperator{O,A,<:Bundle},res,jac,s) where {O,A}
-    res_lin,res_nlin = res
-    jac_lin,jac_nlin = jac
-    op_lin = get_linear_part(op)
-    op_nlin = get_nonlinear_part(op)
-    (err_res_lin,err_jac_lin) = hr_error(solver,op_lin,res_lin,jac_lin,s)
-    (err_res_nlin,err_jac_nlin) = hr_error(solver,op_nlin,res_nlin,jac_nlin,s)
-    return (err_res_lin,err_res_nlin),(err_jac_lin,err_jac_nlin)
-  end
 end
 
 function hr_error_res(
