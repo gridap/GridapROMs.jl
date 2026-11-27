@@ -33,7 +33,7 @@ function RBSteady.RBSolver(
 
   c = TimeCombination(fesolver)
   res_hypred_strategy = hypred_strategy==:time_affine ? :deim : hypred_strategy
-  r′ = TransientPetrovGalerkinReduction(reduction,PetrovTimeDerivative(CombinationOrder{1}(c)))
+  r′ = TransientPetrovGalerkinReduction(reduction,PetrovTimeDerivative(CombinationOrder{2}(c)))
   residual_reduction = TransientHyperReduction(c,r′;nparams=nparams_res,hypred_strategy=res_hypred_strategy,kwargs...)
   jacobian_reduction = ntuple(
     i -> TransientHyperReduction(

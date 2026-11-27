@@ -102,6 +102,8 @@ export time_combination!
 export zero_time_combination
 export zero_time_combination!
 export allocate_time_combination
+export num_initial_conditions
+export zero_initial_conditions
 include("SpaceTime.jl")
 
 export ODEParamSolution

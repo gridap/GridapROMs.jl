@@ -9,11 +9,12 @@ using GridapROMs
 using Gridap.Geometry
 using Gridap.CellData
 using Gridap.FESpaces
-using GridapROMs.RBSteady
 using GridapROMs.Extensions
+using GridapROMs.RBSteady
+using GridapROMs.Utils
 
 import Gridap.Geometry: push_normal
-import GridapROMs.RBSteady: change_compression
+import GridapROMs.ParamDataStructures: num_params
 
 method = :pod
 tol = 1e-4
@@ -155,7 +156,6 @@ end
 get_feop = method==:ttsvd ? def_extended_fe_operator : def_fe_operator
 
 function local_solver(rbsolver,rbop,μ,x)
-  gsolver = change_compression(rbsolver)
   k, = get_clusters(rbop.test)
   μsplit = cluster(μ,k)
   xsplit = cluster(x,k)
@@ -163,7 +163,10 @@ function local_solver(rbsolver,rbop,μ,x)
   for (μi,xi) in zip(μsplit,xsplit)
     feopi = get_feop(μi)
     rbopi = change_operator(get_local(rbop,first(μi)),feopi)
-    x̂ = solution_snapshots(gsolver,rbopi,μi)
+    dof_map = get_dof_map(rbopi)
+    stats = @timed valsi = global_solve(rbsolver,rbopi,μi)
+    set_rom_tracker!(rbsolver,stats,nruns=num_params(μi))
+    x̂ = Snapshots(valsi,dof_map,μi)
     perf = rom_performance(rbsolver,rbopi,xi,x̂)
     push!(perfs,deepcopy(perf))
   end

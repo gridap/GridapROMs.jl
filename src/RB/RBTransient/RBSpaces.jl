@@ -1,7 +1,6 @@
 function RBSteady.reduced_spaces(red::TransientTDPGReduction,feop::ParamOperator,s::AbstractSnapshots)
   trial_basis = reduced_basis(red,feop,s)
-  us0 = get_initial_param_data(s)
-  test_basis = discrete_time_derivative(trial_basis,red.strategy.combination,us0)
+  test_basis = discrete_time_derivative(trial_basis,red.strategy.combination;orthogonalise=true)
   reduced_trial = reduced_subspace(get_trial(feop),trial_basis)
   reduced_test = reduced_subspace(get_test(feop),test_basis)
   return reduced_trial,reduced_test
@@ -13,9 +12,9 @@ function ODEs.time_derivative(r::RBSpace)
   reduced_subspace(fet,rb)
 end
 
-function discrete_time_derivative(r::RBSpace,args...)
+function discrete_time_derivative(r::RBSpace,args...;kwargs...)
   fet = time_derivative(get_fe_space(r))
-  rbt = discrete_time_derivative(get_subspace(r),args...)
+  rbt = discrete_time_derivative(get_subspace(r),args...;kwargs...)
   reduced_subspace(fet,rbt)
 end
 

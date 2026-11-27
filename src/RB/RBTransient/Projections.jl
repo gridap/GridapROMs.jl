@@ -649,39 +649,41 @@ end
 
 function discrete_time_derivative(
   a::AbstractMatrix,
-  c::CombinationOrder{<:TimeCombination,K},
-  us0::NTuple{N,AbstractVector}
-  ) where {K,N}
+  c::CombinationOrder{<:TimeCombination,K};
+  orthogonalise=false
+  ) where K
 
   b = ConsecutiveParamArray(a')
+  us0 = zero_initial_conditions(c,b)
   usx = time_combination(c,b,us0)
-  return get_all_data(usx[K])'
+  ȧ = get_all_data(usx[K])'
+  if orthogonalise
+    gram_schmidt(ȧ;tol=-1)
+  else
+    ȧ
+  end
 end
 
-function discrete_time_derivative(
-  a::AbstractArray{<:Any,3},
-  c::TimeCombination,
-  us0::NTuple{N,AbstractVector}
-  ) where N
-
+function discrete_time_derivative(a::AbstractArray{<:Any,3},c::TimeCombination;kwargs...)
   s1,s2,s3 = size(a)
   a′ = reshape(permutedims(a,(2,1,3)),s2,s1*s3)
-  ȧ′ = discrete_time_derivative(a′,c,us0)
+  ȧ′ = discrete_time_derivative(a′,c;orthogonalise=false)
   ȧ = permutedims(reshape(ȧ′,s2,s1,s3),(2,1,3))
   return ȧ
 end
 
-function discrete_time_derivative(a::TransientProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
-  ûs0 = ntuple(i -> space_project(a,us0[i]),Val(N))
+function discrete_time_derivative(a::TransientProjection,c::TimeCombination;kwargs...)
   proj_space = get_projection_space(a)
   basis_t = get_basis_time(a)
-  basis_ṫ = discrete_time_derivative(basis_t,c,ûs0)
+  basis_ṫ = discrete_time_derivative(basis_t,c;kwargs...)
   return TransientProjection(proj_space,basis_ṫ)
 end
 
-function discrete_time_derivative(a::BlockProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
-  ȧ = map(i -> discrete_time_derivative(a[i],c,map(u -> blocks(u)[i],us0)),eachindex(a))
-  return BlockProjection(ȧ)
+function discrete_time_derivative(a::BlockProjection,c::TimeCombination;kwargs...)
+  array = map(eachindex(a)) do i
+    discrete_time_derivative(a[i],c;kwargs...)
+  end
+  return BlockProjection(array)
 end
 
 # utils

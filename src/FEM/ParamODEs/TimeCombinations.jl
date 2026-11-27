@@ -118,12 +118,31 @@ end
 Allocates the output of [`time_combination`](@ref)
 """
 function allocate_time_combination(
-  u::AbstractVector, 
+  u::AbstractVector,
   us0::NTuple{N,AbstractVector}
   ) where N
 
   z = zero(eltype2(u))
   ntuple(_ -> fill!(similar(u),z),Val{N}())
+end
+
+"""
+    num_initial_conditions(c::TimeCombination) -> Int
+
+Number of initial-condition vectors needed by the time-marching scheme
+underlying `c` (2 for [`ThetaMethodCombination`](@ref)/[`GenAlpha1Combination`](@ref),
+3 for [`GenAlpha2Combination`](@ref))
+"""
+num_initial_conditions(c::TimeCombination) = @abstractmethod
+
+"""
+    zero_initial_conditions(c::TimeCombination,u::AbstractVector) -> Tuple
+
+Zero initial conditions for `u`, as many as [`num_initial_conditions`](@ref) `c` needs
+"""
+function zero_initial_conditions(c::TimeCombination,u::AbstractVector)
+  z = zero(eltype2(u))
+  ntuple(_ -> fill!(similar(u),z),Val(num_initial_conditions(c)))
 end
 
 @doc raw"""
@@ -147,6 +166,8 @@ end
 function TimeCombination(odesolver::ThetaMethod)
   ThetaMethodCombination(odesolver.dt,odesolver.θ)
 end
+
+num_initial_conditions(c::ThetaMethodCombination) = 2
 
 """
     struct GenAlpha1Combination <: TimeCombination
@@ -176,6 +197,8 @@ function TimeCombination(odesolver::GeneralizedAlpha1)
     odesolver.γ
   )
 end
+
+num_initial_conditions(c::GenAlpha1Combination) = 2
 
 """
     struct GenAlpha2Combination <: TimeCombination
@@ -209,6 +232,8 @@ function TimeCombination(odesolver::GeneralizedAlpha2)
   )
 end
 
+num_initial_conditions(c::GenAlpha2Combination) = 3
+
 """
     struct TimeMarchingCombination{A<:TimeCombination} <: TimeCombination
       combination::A
@@ -225,6 +250,8 @@ function TimeMarchingCombination(odesolver::ODESolver)
   c = TimeCombination(odesolver)
   TimeMarchingCombination(c)
 end
+
+num_initial_conditions(c::TimeMarchingCombination) = num_initial_conditions(c.combination)
 
 function lin_time_combination!(
   usx::NTuple{N,AbstractVector},
@@ -265,6 +292,8 @@ struct CombinationOrder{A,N} <: TimeCombination
   CombinationOrder{N}(c::A) where {A,N} = new{A,N}(c)
   CombinationOrder{N}(c::CombinationOrder) where N = CombinationOrder{N}(c.combination)
 end
+
+num_initial_conditions(c::CombinationOrder) = num_initial_conditions(c.combination)
 
 @doc raw"""
     const ThetaMethodStrategy{N} = CombinationOrder{ThetaMethodCombination, N}
