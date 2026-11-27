@@ -158,7 +158,7 @@ for (T,f) in zip(
   (:get_at_kron_domain,:get_at_seq_domain)
   )
   @eval begin
-    function RBSteady.RBFInterpolation(a::$T,s::TransientSnapshots)
+    function RBSteady.RBFInterpolation(red::TransientRBFHyperReduction,a::$T,s::TransientSnapshots)
       strategy = RBSteady.interp_strategy(red)
       inds,interp = DEIM(a)
       factor = lu(interp)

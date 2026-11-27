@@ -265,6 +265,20 @@ end
 
 # hyper-reduction
 
+function RBSteady.EmptyReducedProjection(test::DistributedMultiFieldRBSpace)
+  array = map(test) do test
+    EmptyReducedProjection(test)
+  end
+  BlockProjection(array)
+end
+
+function RBSteady.EmptyReducedProjection(trial::DistributedMultiFieldRBSpace,test::DistributedMultiFieldRBSpace)
+  array = map(Iterators.product(1:num_fields(test),1:num_fields(trial))) do (i,j)
+    EmptyReducedProjection(trial[j],test[i])
+  end
+  BlockProjection(array)
+end
+
 struct DistributedInterpolation{A} <: Interpolation
   interps::A
 end

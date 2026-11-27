@@ -393,7 +393,7 @@ end
 const LSPGRBOperator{O,A} = RBOperator{O,A,<:LSPGVecContribution}
 
 # possibly dangerous aliasing
-function allocate_systemcache(nlop::GenericParamNonlinearOperator{<:LSPGRBOperator},x::AbstractVector)
+function ParamAlgebra.allocate_systemcache(nlop::GenericParamNonlinearOperator{<:LSPGRBOperator},x::AbstractVector)
   A = allocate_jacobian(nlop,x)
   b = allocate_residual(nlop,x)
   b′ = HRParamArray(

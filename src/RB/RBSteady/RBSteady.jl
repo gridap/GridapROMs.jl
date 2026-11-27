@@ -230,6 +230,7 @@ export HRVecProjection
 export HRMatProjection
 export BlockHRProjection
 export GenericHRProjection
+export EmptyReducedProjection
 export AffineContribution
 export get_style
 export get_interpolation

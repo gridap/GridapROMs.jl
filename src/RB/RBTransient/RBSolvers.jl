@@ -45,6 +45,22 @@ function RBSteady.RBSolver(
   RBSolver(fesolver,r′,residual_reduction,jacobian_reduction;tracker=RBPerformanceTracker(;verbose))
 end
 
+# a TransientPetrovGalerkinReduction only wraps a LocalReduction in its `reduction`
+# field, so it doesn't match the `Union{LocalReduction,SupremizerReduction{...}}`
+# dispatch in RBSteady that picks a LocalRBSolver; without this, a GenAlpha2
+# (second-order) + LocalReduction combination silently falls through to a
+# GlobalRBSolver, which never localizes to a cluster before projecting
+function RBSteady.RBSolver(
+  fesolver,
+  state_reduction::TransientPetrovGalerkinReduction{<:Any,<:Any,<:Any,<:LocalReduction},
+  residual_reduction,
+  jacobian_reduction;
+  kwargs...
+  )
+
+  LocalRBSolver(fesolver,state_reduction,residual_reduction,jacobian_reduction;kwargs...)
+end
+
 const TransientRBSolver{A<:ODESolver,B,C,D,E} = RBSolver{A,B,C,D,E}
 
 ParamODEs.TimeCombination(s::TransientRBSolver) = TimeCombination(get_fe_solver(s))

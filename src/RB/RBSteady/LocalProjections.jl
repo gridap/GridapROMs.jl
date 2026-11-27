@@ -38,6 +38,11 @@ function galerkin_projection(a::LocalProjection,b::LocalProjection)
   LocalProjection(b̂,b.k)
 end
 
+function galerkin_projection(a::LocalProjection,b::Projection)
+  b̂ = map(pa -> galerkin_projection(pa,b),local_vals(a))
+  LocalProjection(b̂,a.k)
+end
+
 function galerkin_projection(
   a::LocalProjection,
   b::LocalProjection,
@@ -52,6 +57,21 @@ function galerkin_projection(
     local_vals(c)
   )
   LocalProjection(b̂,b.k)
+end
+
+function galerkin_projection(
+  a::LocalProjection,
+  b::Projection,
+  c::LocalProjection,
+  args...
+  )
+
+  b̂ = map(
+    (pa,pc) -> galerkin_projection(pa,b,pc,args...),
+    local_vals(a),
+    local_vals(c)
+  )
+  LocalProjection(b̂,c.k)
 end
 
 """

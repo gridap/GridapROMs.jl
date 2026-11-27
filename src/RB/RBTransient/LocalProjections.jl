@@ -49,3 +49,8 @@ function RBSteady._cluster(r::GenericTransientRealisation,inds::AbstractVector)
   times = get_times(r)
   GenericTransientRealisation(params,times,r.t0)
 end
+
+function discrete_time_derivative(a::LocalProjection,c::TimeCombination,us0::NTuple{N,AbstractVector}) where N
+  ȧ = map(p -> discrete_time_derivative(p,c,us0),local_vals(a))
+  return LocalProjection(ȧ,a.k)
+end
