@@ -72,9 +72,12 @@ if there are no parametric quantities or if at least two quantities have differe
 parametric length
 """
 function find_param_length(a...)
-  plengths::Tuple{Vararg{Int}} = filter(!iszero,param_length.(a))
-  @check all(plengths .== first(plengths))
-  return first(plengths)
+  plength = 0
+  for ai in a
+    plength = max(plength,param_length(ai))
+  end
+  @check plength > 0 "There are no parametric quantities in the given arguments."
+  return plength
 end
 
 """

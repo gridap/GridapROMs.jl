@@ -274,7 +274,7 @@ function Arrays.evaluate!(cache,f::ParamBlock,x)
 end
 
 function Arrays.return_cache(f::ParamBlock,x::ParamBlock)
-  @check param_length(f) == param_length(x)
+  f,x = lazy_parameterise(f,x)
   fi = testitem(f)
   xi = testitem(x)
   li = return_cache(fi,xi)
@@ -288,7 +288,7 @@ function Arrays.return_cache(f::ParamBlock,x::ParamBlock)
 end
 
 function Arrays.evaluate!(cache,f::ParamBlock,x::ParamBlock)
-  @check param_length(f) == param_length(x)
+  f,x = lazy_parameterise(f,x)
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],param_getindex(f,i),param_getindex(x,i))
@@ -459,7 +459,7 @@ function Arrays.evaluate!(cache,k::IntegrationMap,fx,w,jx::ParamBlock)
 end
 
 function Arrays.return_value(k::IntegrationMap,fx::ParamBlock,w,jx::ParamBlock)
-  @check param_length(fx) == param_length(jx)
+  fx,jx = lazy_parameterise(fx,jx)
   fxi = testitem(fx)
   jxi = testitem(jx)
   ufxi = return_value(k,fxi,w,jxi)
@@ -471,7 +471,7 @@ function Arrays.return_value(k::IntegrationMap,fx::ParamBlock,w,jx::ParamBlock)
 end
 
 function Arrays.return_cache(k::IntegrationMap,fx::ParamBlock,w,jx::ParamBlock)
-  @check param_length(fx) == param_length(jx)
+  fx,jx = lazy_parameterise(fx,jx)
   fxi = testitem(fx)
   jxi = testitem(jx)
   li = return_cache(k,fxi,w,jxi)
@@ -485,7 +485,7 @@ function Arrays.return_cache(k::IntegrationMap,fx::ParamBlock,w,jx::ParamBlock)
 end
 
 function Arrays.evaluate!(cache,k::IntegrationMap,fx::ParamBlock,w,jx::ParamBlock)
-  @check param_length(fx) == param_length(jx)
+  fx,jx = lazy_parameterise(fx,jx)
   g,l = cache
   for i in param_eachindex(fx)
     g.data[i] = evaluate!(l[i],k,param_getindex(fx,i),w,param_getindex(jx,i))
@@ -585,7 +585,7 @@ function Arrays.evaluate!(cache,k::Broadcasting{typeof(∘)},f::ParamBlock,h::Fi
 end
 
 function Arrays.return_value(k::Broadcasting{typeof(∘)},f::ParamBlock,h::ParamBlock)
-  @check param_length(h) == param_length(f)
+  f,h = lazy_parameterise(f,h)
   fi = testitem(f)
   hi = testitem(h)
   fix = return_value(k,fi,hi)
@@ -597,7 +597,7 @@ function Arrays.return_value(k::Broadcasting{typeof(∘)},f::ParamBlock,h::Param
 end
 
 function Arrays.return_cache(k::Broadcasting{typeof(∘)},f::ParamBlock,h::ParamBlock)
-  @check param_length(h) == param_length(f)
+  f,h = lazy_parameterise(f,h)
   fi = testitem(f)
   hi = testitem(h)
   li = return_cache(k,fi,hi)
@@ -611,7 +611,7 @@ function Arrays.return_cache(k::Broadcasting{typeof(∘)},f::ParamBlock,h::Param
 end
 
 function Arrays.evaluate!(cache,k::Broadcasting{typeof(∘)},f::ParamBlock,h::ParamBlock)
-  @check param_length(h) == param_length(f)
+  f,h = lazy_parameterise(f,h)
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],k,param_getindex(f,i),param_getindex(h,i))
@@ -686,7 +686,7 @@ for F in (:Function,:Operation)
 end
 
 function Arrays.return_value(k::Broadcasting{<:Operation},h::ParamBlock,f::ParamBlock)
-  @check param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f)
   hi = testitem(h)
   fi = testitem(f)
   fix = return_value(k,hi,fi)
@@ -698,7 +698,7 @@ function Arrays.return_value(k::Broadcasting{<:Operation},h::ParamBlock,f::Param
 end
 
 function Arrays.return_cache(k::Broadcasting{<:Operation},h::ParamBlock,f::ParamBlock)
-  @check param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f)
   hi = testitem(h)
   fi = testitem(f)
   li = return_cache(k,hi,fi)
@@ -712,6 +712,7 @@ function Arrays.return_cache(k::Broadcasting{<:Operation},h::ParamBlock,f::Param
 end
 
 function Arrays.evaluate!(cache,k::Broadcasting{<:Operation},h::ParamBlock,f::ParamBlock)
+  h,f = lazy_parameterise(h,f)
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],k,param_getindex(h,i),param_getindex(f,i))
@@ -726,7 +727,7 @@ param_getindex(f::Broadcasting{<:ParamOperation},i::Int) = Broadcasting(param_ge
 Arrays.testitem(f::Broadcasting{<:ParamOperation}) = param_getindex(f,1)
 
 function Arrays.return_value(k::Broadcasting{<:ParamOperation},f::ParamBlock,h::Field)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   fix = return_value(ki,fi,h)
@@ -738,7 +739,7 @@ function Arrays.return_value(k::Broadcasting{<:ParamOperation},f::ParamBlock,h::
 end
 
 function Arrays.return_cache(k::Broadcasting{<:ParamOperation},f::ParamBlock,h::Field)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   li = return_cache(ki,fi,h)
@@ -752,6 +753,7 @@ function Arrays.return_cache(k::Broadcasting{<:ParamOperation},f::ParamBlock,h::
 end
 
 function Arrays.evaluate!(cache,k::Broadcasting{<:ParamOperation},f::ParamBlock,h::Field)
+  f = lazy_parameterise(f,param_length(k))
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],param_getindex(k,i),param_getindex(f,i),h)
@@ -760,7 +762,7 @@ function Arrays.evaluate!(cache,k::Broadcasting{<:ParamOperation},f::ParamBlock,
 end
 
 function Arrays.return_value(k::Broadcasting{<:ParamOperation},h::Field,f::ParamBlock)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   fix = return_value(ki,h,fi)
@@ -772,7 +774,7 @@ function Arrays.return_value(k::Broadcasting{<:ParamOperation},h::Field,f::Param
 end
 
 function Arrays.return_cache(k::Broadcasting{<:ParamOperation},h::Field,f::ParamBlock)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   li = return_cache(ki,h,fi)
@@ -786,6 +788,7 @@ function Arrays.return_cache(k::Broadcasting{<:ParamOperation},h::Field,f::Param
 end
 
 function Arrays.evaluate!(cache,k::Broadcasting{<:ParamOperation},h::Field,f::ParamBlock)
+  f = lazy_parameterise(f,param_length(k))
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],param_getindex(k,i),h,param_getindex(f,i))
@@ -794,7 +797,7 @@ function Arrays.evaluate!(cache,k::Broadcasting{<:ParamOperation},h::Field,f::Pa
 end
 
 function Arrays.return_value(k::Broadcasting{<:ParamOperation},h::ParamBlock,f::ParamBlock)
-  @check param_length(k) == param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f;plength=param_length(k))
   ki = testitem(k)
   hi = testitem(h)
   fi = testitem(f)
@@ -807,7 +810,7 @@ function Arrays.return_value(k::Broadcasting{<:ParamOperation},h::ParamBlock,f::
 end
 
 function Arrays.return_cache(k::Broadcasting{<:ParamOperation},h::ParamBlock,f::ParamBlock)
-  @check param_length(k) == param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f;plength=param_length(k))
   ki = testitem(k)
   hi = testitem(h)
   fi = testitem(f)
@@ -828,6 +831,7 @@ function Arrays.evaluate!(
   f::ParamBlock
   )
 
+  h,f = lazy_parameterise(h,f;plength=param_length(k))
   g,l = cache
   for i in param_eachindex(f)
     g.data[i] = evaluate!(l[i],param_getindex(k,i),param_getindex(h,i),param_getindex(f,i))
@@ -979,7 +983,7 @@ function Arrays.return_value(k::BroadcastingFieldOpMap,a::ParamBlock...)
 end
 
 function Arrays.return_value(k::BroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g)
   fi = testitem(f)
   gi = testitem(g)
   hi = return_value(k,fi,gi)
@@ -991,7 +995,7 @@ function Arrays.return_value(k::BroadcastingFieldOpMap,f::ParamBlock,g::ParamBlo
 end
 
 function Arrays.return_cache(k::BroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g)
   fi = testitem(f)
   gi = testitem(g)
   ci = return_cache(k,fi,gi)
@@ -1005,7 +1009,7 @@ function Arrays.return_cache(k::BroadcastingFieldOpMap,f::ParamBlock,g::ParamBlo
 end
 
 function Arrays.evaluate!(cache,k::BroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g)
   a,b = cache
   for i in param_eachindex(f)
     a.data[i] = evaluate!(b[i],k,param_getindex(f,i),param_getindex(g,i))
@@ -1014,8 +1018,8 @@ function Arrays.evaluate!(cache,k::BroadcastingFieldOpMap,f::ParamBlock,g::Param
 end
 
 function Arrays.return_cache(k::BroadcastingFieldOpMap,a::ParamBlock...)
+  a = lazy_parameterise(a...)
   a1 = first(a)
-  @check all(ai->param_length(ai)==param_length(a1),a)
   ais = map(testitem,a)
   ci = return_cache(k,ais...)
   bi = evaluate!(ci,k,ais...)
@@ -1029,8 +1033,8 @@ function Arrays.return_cache(k::BroadcastingFieldOpMap,a::ParamBlock...)
 end
 
 function Arrays.evaluate!(cache,k::BroadcastingFieldOpMap,a::ParamBlock...)
+  a = lazy_parameterise(a...)
   a1 = first(a)
-  @check all(ai->param_length(ai)==param_length(a1),a)
   r,c = cache
   for i in param_eachindex(a1)
     ais = map(ai->param_getindex(ai,i),a)
@@ -1067,7 +1071,7 @@ param_getindex(f::ParamBroadcastingFieldOpMap,i::Int) = BroadcastingFieldOpMap(p
 Arrays.testitem(f::ParamBroadcastingFieldOpMap) = param_getindex(f,1)
 
 function Arrays.return_value(k::ParamBroadcastingFieldOpMap,f::ParamBlock)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   hi = return_value(ki,fi)
@@ -1079,7 +1083,7 @@ function Arrays.return_value(k::ParamBroadcastingFieldOpMap,f::ParamBlock)
 end
 
 function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,f::ParamBlock)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   ci = return_cache(ki,fi)
@@ -1093,7 +1097,7 @@ function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,f::ParamBlock)
 end
 
 function Arrays.evaluate!(cache,k::ParamBroadcastingFieldOpMap,f::ParamBlock)
-  @check param_length(k) == param_length(f)
+  f = lazy_parameterise(f,param_length(k))
   a,b = cache
   for i in param_eachindex(f)
     v = evaluate!(b[i],param_getindex(k,i),param_getindex(f,i))
@@ -1103,7 +1107,7 @@ function Arrays.evaluate!(cache,k::ParamBroadcastingFieldOpMap,f::ParamBlock)
 end
 
 function Arrays.return_value(k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(k) == param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g;plength=param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   gi = testitem(g)
@@ -1116,7 +1120,7 @@ function Arrays.return_value(k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::Par
 end
 
 function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(k) == param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g;plength=param_length(k))
   ki = testitem(k)
   fi = testitem(f)
   gi = testitem(g)
@@ -1131,7 +1135,7 @@ function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::Par
 end
 
 function Arrays.evaluate!(cache,k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::ParamBlock)
-  @check param_length(k) == param_length(f) == param_length(g)
+  f,g = lazy_parameterise(f,g;plength=param_length(k))
   a,b = cache
   for i in param_eachindex(f)
     v = evaluate!(b[i],param_getindex(k,i),param_getindex(f,i),param_getindex(g,i))
@@ -1141,7 +1145,7 @@ function Arrays.evaluate!(cache,k::ParamBroadcastingFieldOpMap,f::ParamBlock,g::
 end
 
 function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,a::ParamBlock...)
-  @check all(ai->param_length(ai)==param_length(k),a)
+  a = lazy_parameterise(a...;plength=param_length(k))
   ais = map(testitem,a)
   ci = return_cache(k,ais...)
   bi = evaluate!(ci,k,ais...)
@@ -1155,7 +1159,7 @@ function Arrays.return_cache(k::ParamBroadcastingFieldOpMap,a::ParamBlock...)
 end
 
 function Arrays.evaluate!(cache,k::ParamBroadcastingFieldOpMap,a::ParamBlock...)
-  @check all(ai->param_length(ai)==param_length(k),a)
+  a = lazy_parameterise(a...;plength=param_length(k))
   r,c = cache
   for i in param_eachindex(k)
     ais = map(ai->param_getindex(ai,i),a)
@@ -1233,7 +1237,7 @@ for T in (:Number,:AbstractArray)
 end
 
 function Base.:*(a::TrivialParamBlock,b::TrivialParamBlock)
-  @check param_length(a) == param_length(b)
+  a,b = lazy_parameterise(a,b)
   c = a.data*b.data
   TrivialParamBlock(c,a.plength)
 end
@@ -1247,7 +1251,7 @@ function LinearAlgebra.rmul!(a::TrivialParamBlock,β)
 end
 
 function Base.:*(a::ParamBlock,b::ParamBlock)
-  @check param_length(a) == param_length(b)
+  a,b = lazy_parameterise(a,b)
   ai = testitem(a)
   bi = testitem(b)
   ri = ai*bi
@@ -1383,7 +1387,7 @@ function Arrays.evaluate!(cache,::typeof(*),a::ParamBlock,b::AbstractArray)
 end
 
 function Arrays.return_value(::typeof(*),a::ParamBlock,b::ParamBlock)
-  @check param_length(a) == param_length(b)
+  a,b = lazy_parameterise(a,b)
   ai = testitem(a)
   bi = testitem(b)
   ri = return_value(*,ai,bi)
@@ -1968,12 +1972,13 @@ for A in (:ArrayBlock,:ParamBlock)
 end
 
 function Arrays.return_cache(k::Fields.ZeroBlockMap,h::ParamBlock,f::ParamBlock)
-  @check param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f)
   c = return_cache(k,testitem(h),testitem(f))
   lazy_parameterise(c,param_length(h))
 end
 
 function Arrays.evaluate!(c,k::Fields.ZeroBlockMap,h::ParamBlock,f::ParamBlock)
+  h,f = lazy_parameterise(h,f)
   for i in param_eachindex(h)
     evaluate!(param_getindex(c,i),k,param_getindex(h,i),param_getindex(f,i))
   end
@@ -2032,7 +2037,7 @@ function Arrays.return_value(
   k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x
   )
 
-  @check param_length(gradients) == param_length(origins)
+  gradients,origins = lazy_parameterise(gradients,origins)
   gi = testitem(gradients)
   oi = testitem(origins)
   vi = return_value(k,gi,oi,x)
@@ -2047,7 +2052,7 @@ function Arrays.return_cache(
   k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x
   )
 
-  @check param_length(gradients) == param_length(origins)
+  gradients,origins = lazy_parameterise(gradients,origins)
   gi = testitem(gradients)
   oi = testitem(origins)
   li = return_cache(k,gi,oi,x)
@@ -2064,7 +2069,7 @@ function Arrays.evaluate!(
   cache,k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x
   )
 
-  @check param_length(gradients) == param_length(origins)
+  gradients,origins = lazy_parameterise(gradients,origins)
   g,l = cache
   for i in param_eachindex(gradients)
     g.data[i] = evaluate!(l[i],k,param_getindex(gradients,i),param_getindex(origins,i),x)
@@ -2076,7 +2081,7 @@ function Arrays.return_value(
   k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x::ParamBlock
   )
 
-  @check param_length(gradients) == param_length(origins) == param_length(x)
+  gradients,origins,x = lazy_parameterise(gradients,origins,x)
   gi = testitem(gradients)
   oi = testitem(origins)
   xi = testitem(x)
@@ -2092,7 +2097,7 @@ function Arrays.return_cache(
   k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x::ParamBlock
   )
 
-  @check param_length(gradients) == param_length(origins) == param_length(x)
+  gradients,origins,x = lazy_parameterise(gradients,origins,x)
   gi = testitem(gradients)
   oi = testitem(origins)
   xi = testitem(x)
@@ -2110,7 +2115,7 @@ function Arrays.evaluate!(
   cache,k::Broadcasting{<:AffineMap},gradients::ParamBlock,origins::ParamBlock,x::ParamBlock
   )
 
-  @check param_length(gradients) == param_length(origins) == param_length(x)
+  gradients,origins,x = lazy_parameterise(gradients,origins,x)
   g,l = cache
   for i in param_eachindex(gradients)
     g.data[i] = evaluate!(l[i],k,param_getindex(gradients,i),param_getindex(origins,i),param_getindex(x,i))
@@ -2149,7 +2154,7 @@ function Arrays.evaluate!(cache,k::Broadcasting{<:ConstantMap},a::ParamBlock,x)
 end
 
 function Arrays.return_value(k::Broadcasting{<:ConstantMap},a::ParamBlock,x::ParamBlock)
-  @check param_length(a) == param_length(x)
+  a,x = lazy_parameterise(a,x)
   ai = testitem(a)
   xi = testitem(x)
   vi = return_value(k,ai,xi)
@@ -2161,7 +2166,7 @@ function Arrays.return_value(k::Broadcasting{<:ConstantMap},a::ParamBlock,x::Par
 end
 
 function Arrays.return_cache(k::Broadcasting{<:ConstantMap},a::ParamBlock,x::ParamBlock)
-  @check param_length(a) == param_length(x)
+  a,x = lazy_parameterise(a,x)
   ai = testitem(a)
   xi = testitem(x)
   li = return_cache(k,ai,xi)
@@ -2175,7 +2180,7 @@ function Arrays.return_cache(k::Broadcasting{<:ConstantMap},a::ParamBlock,x::Par
 end
 
 function Arrays.evaluate!(cache,k::Broadcasting{<:ConstantMap},a::ParamBlock,x::ParamBlock)
-  @check param_length(a) == param_length(x)
+  a,x = lazy_parameterise(a,x)
   g,l = cache
   for i in param_eachindex(a)
     g.data[i] = evaluate!(l[i],k,param_getindex(a,i),param_getindex(x,i))
@@ -2227,16 +2232,68 @@ end
 
 # constructors
 
-lazy_parameterise(a,plength::Integer) = parameterise(a,plength)
+function lazy_parameterise(a;plength=find_param_length(a))
+  pa = lazy_parameterise(a,plength)
+  return (pa,)
+end
+
+function lazy_parameterise(a,b;plength=find_param_length(a,b))
+  pa = lazy_parameterise(a,plength)
+  pb = lazy_parameterise(b,plength)
+  return pa,pb
+end
+
+function lazy_parameterise(a,b,c;plength=find_param_length(a,b,c))
+  pa = lazy_parameterise(a,plength)
+  pb = lazy_parameterise(b,plength)
+  pc = lazy_parameterise(c,plength)
+  return pa,pb,pc
+end
+
+function lazy_parameterise(a,b,c,d;plength=find_param_length(a,b,c,d))
+  pa = lazy_parameterise(a,plength)
+  pb = lazy_parameterise(b,plength)
+  pc = lazy_parameterise(c,plength)
+  pd = lazy_parameterise(d,plength)
+  return pa,pb,pc,pd
+end
+
+function lazy_parameterise(a,b,c,d,e;plength=find_param_length(a,b,c,d,e))
+  pa = lazy_parameterise(a,plength)
+  pa = lazy_parameterise(a,plength)
+  pb = lazy_parameterise(b,plength)
+  pc = lazy_parameterise(c,plength)
+  pd = lazy_parameterise(d,plength)
+  pe = lazy_parameterise(e,plength)
+  return pa,pb,pc,pd,pe
+end
+
+function lazy_parameterise(a,b,c,d,e,f;plength=find_param_length(a,b,c,d,e,f))
+  pa = lazy_parameterise(a,plength)
+  pa = lazy_parameterise(a,plength)
+  pb = lazy_parameterise(b,plength)
+  pc = lazy_parameterise(c,plength)
+  pd = lazy_parameterise(d,plength)
+  pe = lazy_parameterise(e,plength)
+  pf = lazy_parameterise(f,plength)
+  return pa,pb,pc,pd,pe,pf
+end
 
 function lazy_parameterise(a...;plength=find_param_length(a...))
   pa = map(f->lazy_parameterise(f,plength),a)
   return pa
 end
 
-function lazy_parameterise(a::ParamBlock,plength::Integer=param_length(a))
-  @check param_length(a) == plength
-  a
+lazy_parameterise(a,plength::Integer) = parameterise(a,plength)
+
+function lazy_parameterise(a::ParamBlock,plength::Integer)
+  if param_length(a) == plength
+    a
+  elseif param_length(a) == 1
+    TrivialParamBlock(testitem(a),plength)
+  else
+    @notimplemented "Incompatible parameter lengths: $(param_length(a)) and $plength"
+  end
 end
 
 for T in (:Nothing,:Number,:Field)
@@ -2267,8 +2324,7 @@ function local_parameterise(a::AbstractArray{<:AbstractArray},plength::Integer)
 end
 
 function local_parameterise(a::ParamBlock,plength::Integer)
-  @check param_length(a) == plength
-  a
+  lazy_parameterise(a,plength)
 end
 
 function Fields.GenericField(f::AbstractParamFunction)
@@ -2306,7 +2362,7 @@ end
 _test_values(_h,_f) = @abstractmethod
 
 function _test_values(h::ParamBlock,f::ParamBlock)
-  @check param_length(h) == param_length(f)
+  h,f = lazy_parameterise(h,f)
   hi = testvalue(h)
   fi = testvalue(f)
   return hi,fi
@@ -2360,8 +2416,7 @@ function _param_zero_like(a,plength::Int)
 end
 
 function _param_zero_like(a::ParamBlock,plength::Int)
-  @check param_length(a) == plength
-  a
+  lazy_parameterise(a,plength)
 end
 
 function _param_zero_like(a::ArrayBlock{A,N},plength::Int) where {A,N}
@@ -2382,19 +2437,19 @@ function Arrays.seed_block!(
   offset
   ) 
 
-  @check param_length(duals) == param_length(x)
+  duals,x = lazy_parameterise(duals,x)
   Arrays.seed_block!(duals.data,x.data,seeds,offset)
   return duals
 end
 
 function Arrays.seed_block!(
   duals::ParamBlock,
-  x::ParamBlock, 
+  x::ParamBlock,
   seeds::NTuple,
   offset
-  ) 
+  )
 
-  @check param_length(duals) == param_length(x)
+  duals,x = lazy_parameterise(duals,x)
   for i in param_eachindex(duals)
     Arrays.seed_block!(param_getindex(duals,i),param_getindex(x,i),seeds,offset)
   end
@@ -2410,7 +2465,7 @@ for f in (:extract_gradient_block!,:extract_jacobian_block!)
       offset
       ) where T
 
-      @check param_length(dual) == param_length(result)
+      result,dual = lazy_parameterise(result,dual)
       Arrays.$f(T,result.data,dual.data,offset)
       return result
     end
@@ -2422,7 +2477,7 @@ for f in (:extract_gradient_block!,:extract_jacobian_block!)
       offset
       ) where T
 
-      @check param_length(dual) == param_length(result)
+      result,dual = lazy_parameterise(result,dual)
       for i in param_eachindex(dual)
         Arrays.$f(T,param_getindex(result,i),param_getindex(dual,i),offset)
       end
@@ -2432,7 +2487,7 @@ for f in (:extract_gradient_block!,:extract_jacobian_block!)
 end
 
 function Arrays._alloc_jacobian(ydual::ParamBlock,xdual::ParamBlock)
-  @check param_length(ydual) == param_length(xdual)
+  ydual,xdual = lazy_parameterise(ydual,xdual)
   ci = Arrays._alloc_jacobian(testitem(ydual),testitem(xdual))
   c = Vector{typeof(ci)}(undef,param_length(ydual))
   for i in param_eachindex(ydual)

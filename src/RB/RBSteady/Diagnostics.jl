@@ -512,7 +512,7 @@ Returns `(hr_error_res,hr_error_jac)` where each is a `Tuple` with one
 """
 function hr_error(solver::RBSolver,op::ROMOperator,res,jac,s)
   c = CompressionStyle(get_state_reduction(solver))
-  hr_error(c,op,res,jac,s)
+  hr_error(c,solver,op,res,jac,s)
 end
 
 function hr_error(solver::RBSolver,op::RBOperator{O,A,<:Bundle},res,jac,s) where {O,A}
@@ -525,7 +525,7 @@ function hr_error(solver::RBSolver,op::RBOperator{O,A,<:Bundle},res,jac,s) where
   return (err_res_lin,err_res_nlin),(err_jac_lin,err_jac_nlin)
 end
 
-function hr_error(::GlobalCompression,op::ROMOperator,res,jac,s)
+function hr_error(::GlobalCompression,::RBSolver,op::ROMOperator,res,jac,s)
   μ = get_realisation(s)
   u = get_param_data(s)
   err_res = hr_error_res(op,res,μ,u)
@@ -533,7 +533,7 @@ function hr_error(::GlobalCompression,op::ROMOperator,res,jac,s)
   return err_res,err_jac
 end
 
-function hr_error(::GlobalCompression,op::ROMOperator{<:LinearParamEq},res,jac,s)
+function hr_error(::GlobalCompression,::RBSolver,op::ROMOperator{<:LinearParamEq},res,jac,s)
   μ = get_realisation(s)
   u = get_param_data(s) |> similar
   fill!(u,zero(eltype2(u)))
@@ -542,14 +542,14 @@ function hr_error(::GlobalCompression,op::ROMOperator{<:LinearParamEq},res,jac,s
   return err_res,err_jac
 end
 
-function hr_error(::LocalCompression,op::ROMOperator,res,jac,s)
+function hr_error(::LocalCompression,solver::RBSolver,op::ROMOperator,res,jac,s)
   μ = get_realisation(s)
   err_res,err_jac = map(enumerate(get_params(μ))) do (i,μi)
     opi = get_local(op,μi)
     si = select_snapshots(s,i)
     resi = select_snapshots(res,i)
     jaci = select_snapshots(jac,i)
-    hr_error(GlobalCompression(),opi,resi,jaci,si)
+    hr_error(GlobalCompression(),solver,opi,resi,jaci,si)
   end |> tuple_of_arrays
   return _mean(err_res),_mean(err_jac)
 end

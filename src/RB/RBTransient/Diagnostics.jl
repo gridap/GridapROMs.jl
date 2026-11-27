@@ -420,7 +420,7 @@ function RBSteady.hr_error_jac(
   return err
 end
 
-function RBSteady.hr_error(::GlobalCompression,op::TransientROMOperator,res,jac,s)
+function RBSteady.hr_error(::GlobalCompression,solver::RBSolver,op::TransientROMOperator,res,jac,s)
   c = TimeCombination(solver)
   μ = get_realisation(s)
   u = get_param_data(s)
