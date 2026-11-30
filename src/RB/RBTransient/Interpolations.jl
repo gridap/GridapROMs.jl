@@ -18,7 +18,7 @@ get_locations(a::Interpolation,ids::Range1D) = get_locations(a,ids.parent)
 RBSteady.interpolation_style(red::TransientDEIMHyperReduction) = DEIMInterpolation
 RBSteady.interpolation_style(red::TransientSOPTHyperReduction) = SOPTInterpolation
 RBSteady.interpolation_style(red::TransientRBFHyperReduction) = RBFInterpolation
-RBSteady.interpolation_style(red::TimeAffineHyperReduction) = interpolation_style(get_reduction(red))
+RBSteady.interpolation_style(red::TimeAffineHyperReduction) = interpolation_style(red.reduction)
 
 """
     abstract type InterpolationStyle end
@@ -131,7 +131,7 @@ for (f,g) in zip((:DEIMInterpolation,:SOPTInterpolation),(:DEIM,:SOPT))
     function RBSteady.$f(red::TimeAffineHyperReduction,a::TransientProjection,trian,test)
       style = KroneckerStyle()
       aspace = get_projection_space(a)
-      interp = $f(get_reduction(red),aspace,trian,test)
+      interp = $f(red.reduction,aspace,trian,test)
       indices_time = [1]
       TransientInterpolation(style,interp,indices_time)
     end
@@ -139,7 +139,7 @@ for (f,g) in zip((:DEIMInterpolation,:SOPTInterpolation),(:DEIM,:SOPT))
     function RBSteady.$f(red::TimeAffineHyperReduction,a::TransientProjection,trian,trial,test)
       style = KroneckerStyle()
       aspace = get_projection_space(a)
-      interp = $f(get_reduction(red),aspace,trian,trial,test)
+      interp = $f(red.reduction,aspace,trian,trial,test)
       indices_time = [1]
       TransientInterpolation(style,interp,indices_time)
     end

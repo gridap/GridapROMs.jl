@@ -414,11 +414,11 @@ function RBSteady.solution_snapshots(
 end
 
 function RBSteady.solution_snapshots(
-  solver::TransientRBSolver{A,B,<:TimeMarchingReduction},
+  solver::TransientRBSolver{A,<:TimeMarchingReduction},
   op::TransientROMOperator,
   r::TransientRealisation,
   args...
-  ) where {A<:ODESolver,B}
+  ) where {A<:ODESolver}
 
   fesolver = get_fe_solver(solver)
   stats = @timed snaps = solution_snapshots(fesolver,op,r,args...)

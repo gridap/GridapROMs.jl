@@ -490,7 +490,7 @@ function _load_distributed_hrprojection(dir,ranks;label="")
   else
     DistributedInterpolation(interps)
   end
-  HRProjection(getany(basis),getany(style),interp)
+  HRProjection(getany(style),getany(basis),interp)
 end
 
 function _load_distributed_hr(dir,ranks;label="")

@@ -469,6 +469,16 @@ end
 
 # multifield interface
 
+function ParamDataStructures.num_times(a::BlockProjection)
+  nt = num_times(testitem(a))
+  for i in eachindex(a.array)
+    @check num_times(a.array[i]) == nt
+  end
+  return nt
+end
+
+num_reduced_dofs_time(a::BlockProjection) = sum(num_reduced_dofs_time,a.array)
+
 function RBSteady.enrich!(
   red::SupremizerReduction{A,B,<:TransientReduction},
   a::BlockProjection,

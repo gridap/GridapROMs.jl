@@ -472,7 +472,7 @@ const DistributedHRProjection{A<:HyperReduction} = GenericHRProjection{A,<:Proje
 
 function GridapDistributed.local_views(a::DistributedHRProjection)
   map(local_views(a.interpolation)) do interp
-    HRProjection(a.basis,a.style,interp)
+    HRProjection(a.style,a.basis,interp)
   end
 end
 

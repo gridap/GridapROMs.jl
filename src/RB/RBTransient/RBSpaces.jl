@@ -21,6 +21,11 @@ end
 get_basis_space(r::RBSpace) = get_basis_space(get_reduced_subspace(r))
 get_basis_time(r::RBSpace) = get_basis_time(get_reduced_subspace(r))
 
+num_fe_dofs_space(r::RBSpace) = num_free_dofs_space(get_fe_space(r))
+num_reduced_dofs_space(r::RBSpace) = num_reduced_dofs_space(get_reduced_subspace(r))
+ParamDataStructures.num_times(r::RBSpace) = num_times(get_reduced_subspace(r))
+num_reduced_dofs_time(r::RBSpace) = num_reduced_dofs_time(get_reduced_subspace(r))
+
 for (f,f!) in zip((:space_project,:space_inv_project),(:project_space!,:inv_project_space!))
   @eval begin
     function $f(r::RBSpace,x::AbstractVector)

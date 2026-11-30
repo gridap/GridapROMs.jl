@@ -458,6 +458,7 @@ num_reduced_dofs(a::TTSVDProjection) = size(last(get_cores(a)),3)
 isnull(a::TTSVDProjection) = (num_reduced_dofs(a) == 0 || any(isnull,get_cores(a)))
 
 get_basis(a::TTSVDProjection) = cores2basis(get_recast_cores(a)...)
+get_recast_basis(a::TTSVDProjection) = get_basis(a)
 
 function project!(
   x̂::AbstractArray,
@@ -669,25 +670,11 @@ Base.setindex!(a::BlockProjection,v,i::Block) = setindex!(a,v,i.n...)
 
 Arrays.testitem(a::BlockProjection) = first(a.array)
 
-function get_basis(a::BlockProjection{A,N}) where {A,N}
-  return map(get_basis,a.array)
-end
-
-function num_fe_dofs(a::BlockProjection)
-  dofs = 0
-  for i in eachindex(a)
-    dofs += num_fe_dofs(a[i])
-  end
-  return dofs
-end
-
-function num_reduced_dofs(a::BlockProjection)
-  dofs = 0
-  for i in eachindex(a)
-    dofs += num_reduced_dofs(a[i])
-  end
-  return dofs
-end
+get_basis(a::BlockProjection) = map(get_basis,a.array)
+get_recast_basis(a::BlockProjection) = map(get_recast_basis,a.array)
+DofMaps.get_dof_map(a::BlockProjection) = map(get_dof_map,a.array)
+num_fe_dofs(a::BlockProjection) = sum(num_fe_dofs,a.array)
+num_reduced_dofs(a::BlockProjection) = sum(num_reduced_dofs,a.array)
 
 isnull(a::BlockProjection) = all(isnull,a.array)
 projection_eltype(a::BlockProjection) = promote_type(map(projection_eltype,a.array)...)
