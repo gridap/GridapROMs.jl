@@ -37,6 +37,15 @@ struct LocalHRProjection{A<:HyperReduction,B<:Projection,T<:HRProjection{A,B},K<
   k::NTuple{2,K}
 end
 
+function LocalHRProjection(reductions::AbstractMatrix{<:BlockHRProjection},k::NTuple{2,KmeansResult})
+  r = first(reductions)
+  array = map(eachindex(r)) do i
+    ri = map(x -> x.array[i],reductions)
+    LocalHRProjection(ri,k)
+  end
+  BlockHRProjection(array)
+end
+
 get_basis(a::LocalHRProjection) = LocalProjection(map(get_basis,local_vals(a)),get_clusters(a))
 get_interpolation(a::LocalHRProjection) = LocalInterpolation(map(get_interpolation,local_vals(a)),get_clusters(a))
 projection_eltype(a::LocalHRProjection) = promote_type(map(projection_eltype,local_vals(a)))
