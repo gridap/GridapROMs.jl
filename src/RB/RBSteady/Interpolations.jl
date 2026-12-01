@@ -238,14 +238,14 @@ for f in (:DEIMInterpolation,:SOPTInterpolation)
   @eval begin
     function $f(red::HyperReduction,a::BlockProjection,trian,test)
       array = map(axes(a.array,1)) do i
-        $f(red,a.array[i],trian,test[i])
+        Interpolation(red,a.array[i],trian,test[i])
       end
       BlockInterpolation(array)
     end
 
     function $f(red::HyperReduction,a::BlockProjection,trian,trial,test)
       array = map(Iterators.product(axes(a.array)...)) do (i,j)
-        $f(red,a.array[i,j],trian,trial[j],test[i])
+        Interpolation(red,a.array[i,j],trian,trial[j],test[i])
       end
       BlockInterpolation(array)
     end

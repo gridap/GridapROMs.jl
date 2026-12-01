@@ -53,6 +53,7 @@ export compute_speedup
 export compute_error
 export compute_relative_error
 export induced_norm
+export normmul
 export sqrtabs
 export get_name
 include("PerformanceTrackers.jl")

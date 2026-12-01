@@ -173,7 +173,7 @@ function Snapshots(
   data::BlockParamArray,
   data0::Tuple{Vararg{BlockParamArray}},
   i::PermuteBlocksDofMap,
-  r::AbstractRealisation
+  r::TransientRealisation
   )
 
   Snapshots(

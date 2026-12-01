@@ -344,6 +344,17 @@ Square root of `x`, or of its modulus when `x` is complex
 sqrtabs(x) = sqrt(x)
 sqrtabs(x::Complex) = sqrt(abs(x))
 
+normmul(v::AbstractVector,norm_matrix;w::AbstractVector=v) = w'*(norm_matrix*v)
+
+function normmul(A::AbstractMatrix,norm_matrix;W::AbstractMatrix=A)
+  @check size(A,2) == size(W,2)
+  s = zero(eltype(A))
+  @inbounds for (v,w) in zip(eachcol(A),eachcol(W))
+    s += normmul(v,norm_matrix;w=w)
+  end
+  return s / size(A,2)
+end
+
 """
     induced_norm(v::AbstractVector[,X::AbstractMatrix]) -> Number
     induced_norm(A::AbstractArray[,X::AbstractMatrix]) -> Number
@@ -352,10 +363,9 @@ Norm of `v` induced by the norm matrix `X` (Euclidean if not provided). For an
 array `A`, the mean of the (squared) norms of its columns
 """
 induced_norm(v::AbstractVector) = norm(v)
-induced_norm(A::AbstractMatrix) = mean(map(norm,eachcol(A)))
+induced_norm(A::AbstractMatrix) = mean(norm,eachcol(A))
 
-induced_norm(v::AbstractVector,norm_matrix::AbstractMatrix) = sqrtabs(v'*(norm_matrix*v))
-induced_norm(A::AbstractMatrix,norm_matrix::AbstractMatrix) = sqrtabs(mean(diag(A'*(norm_matrix*A))))
+induced_norm(A::AbstractArray,norm_matrix::AbstractMatrix) = sqrtabs(normmul(A,norm_matrix))
 
 induced_norm(A::AbstractArray,args...) = induced_norm(reshape(A,size(A,1),:),args...)
 

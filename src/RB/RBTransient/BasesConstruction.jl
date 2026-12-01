@@ -4,10 +4,8 @@ end
 
 function RBSteady.reduction(red::SequentialReduction,A::TransientSnapshots,args...)
   red_style = ReductionStyle(red)
-  nparams = num_params(A)
-  ntimes = num_times(A)
   cores,remainder = ttsvd(red_style,get_all_data(A),args...)
-  remainder = reshape(remainder,size(remainder,1),nparams,ntimes)
+  remainder = reshape(remainder,size(remainder,1),num_params(A),num_times(A))
   add_temporal_core!(cores,red_style[end],remainder)
   return cores
 end

@@ -428,7 +428,7 @@ end
 
 # utils
 
-function _convert_to_block(feop::TransientParamFEOperator,U,V)
+function _convert_to_block(feop::TransientParamFEOperator,U::FESpace,V::FESpace)
   assem = SparseMatrixAssembler(U,V)
   typeof(feop)(feop.res,feop.jacs,feop.tpspace,assem,U,V,feop.domains,feop.order)
 end

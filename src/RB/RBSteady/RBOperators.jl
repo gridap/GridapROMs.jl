@@ -498,11 +498,11 @@ function _setup(op)
   _convert_to_block(op,V,U)
 end
 
-function _convert_to_block(op,V,U)
+function _convert_to_block(op::ParamOperator,V::FESpace,U::FESpace)
   op
 end
 
-function _convert_to_block(op::ParamOperator,V::T,U::T) where T<:MultiFieldFESpace
+function _convert_to_block(op::ParamOperator,V::MultiFieldFESpace,U::MultiFieldFESpace)
   Vb = _convert_to_block(V)
   Ub = _convert_to_block(U)
   feop = get_fe_operator(op)
@@ -510,7 +510,7 @@ function _convert_to_block(op::ParamOperator,V::T,U::T) where T<:MultiFieldFESpa
   typeof(op)(feopb)
 end
 
-function _convert_to_block(feop::ParamFEOperator,U,V) 
+function _convert_to_block(feop::ParamFEOperator,U::FESpace,V::FESpace) 
   assem = SparseMatrixAssembler(U,V)
   typeof(feop)(feop.res,feop.jac,feop.pspace,assem,U,V,feop.domains)
 end

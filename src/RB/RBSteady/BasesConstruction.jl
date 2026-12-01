@@ -181,12 +181,13 @@ end
 first_unfold_3D(A::AbstractArray{T,N}) where {T,N} = reshape(A,1,size(A,1),prod(size(A)[2:N]))
 
 function first_unfold_3D(A::SubArray{T,N}) where {T,N}
-  skeep = 1,size(A,1)
+  skeep = 1,size(A.parent,1)
   scale = prod(size(A)[2:N-1])
   iview = A.indices[end]
   rview = range_1d(1:scale,iview,scale)
+  rowrange = A.indices[1]
   ncols = prod(size(A.parent)[2:N])
-  view(reshape(A.parent,skeep...,ncols),:,:,rview)
+  view(reshape(A.parent,skeep...,ncols),:,rowrange,rview)
 end
 
 function first_unfold_3D(A::Snapshots)

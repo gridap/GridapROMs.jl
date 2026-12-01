@@ -625,11 +625,26 @@ for T in (:GenericPArray,:DistributedSnapshots)
       values = map(local_values(a)) do al
         reshape(al,size(al,1),np)
       end
-      a0 = GenericPArray(values,row_partition(a))
-      a′ = change_ghost(a0,axes(norm_matrix,1))
-      sqrtabs(mean(diag(a′'*(norm_matrix*a′))))
+      a′ = GenericPArray(values,row_partition(a))
+      sqrtabs(normmul(a′,norm_matrix))
     end
   end
+end
+
+function Utils.normmul(a::GenericPMatrix,norm_matrix)
+  if !matching_ghost_indices(axes(a,1),axes(norm_matrix,2))
+    a = change_ghost(a,axes(norm_matrix,2))
+  end
+  t = consistent!(a)
+  soo = map(own_values(a),own_values(norm_matrix)) do ao,Xoo
+    normmul(ao,Xoo)
+  end |> sreduce
+  wait(t)
+  sog = map(own_values(a),own_ghost_values(norm_matrix),ghost_values(a)) do ao,Xoh,ah
+    normmul(ah,Xoh;W=ao)
+  end |> sreduce
+  s = soo + sog
+  return s / size(a,2)
 end
 
 # time combinations
@@ -776,7 +791,7 @@ function RBSteady._convert_to_block(V::DistributedMultiFieldFESpace)
   MultiFieldFESpace(V.field_fe_space;style=BlockMultiFieldStyle())
 end
 
-function RBSteady._convert_to_block(op::ParamOperator,V::T,U::T) where T<:DistributedMultiFieldFESpace
+function RBSteady._convert_to_block(op::ParamOperator,V::DistributedMultiFieldFESpace,U::DistributedMultiFieldFESpace)
   Vb = RBSteady._convert_to_block(V)
   Ub = RBSteady._convert_to_block(U)
   feop = get_fe_operator(op)

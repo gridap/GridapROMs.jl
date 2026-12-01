@@ -81,6 +81,10 @@ function GridapROMs.update_reduction(red::SupremizerReduction,tolrank)
   SupremizerReduction(update_reduction(red.reduction,tolrank),red.coupling,red.supr_tol)
 end
 
+function GridapROMs.update_reduction(red::PetrovGalerkinReduction,tolrank)
+  PetrovGalerkinReduction(update_reduction(red.reduction,tolrank),red.strategy)
+end
+
 function GridapROMs.update_reduction(red::DEIMHyperReduction,tolrank)
   DEIMHyperReduction(update_reduction(red.reduction,tolrank))
 end
@@ -105,6 +109,10 @@ end
 
 function GridapROMs.update_reduction(red::SequentialReduction,tolrank)
   SequentialReduction(update_reduction(red.reduction,tolrank))
+end
+
+function GridapROMs.update_reduction(red::TransientPetrovGalerkinReduction,tolrank)
+  TransientPetrovGalerkinReduction(update_reduction(red.reduction,tolrank),red.strategy)
 end
 
 function GridapROMs.update_reduction(red::TransientTrivialHyperReduction,tolrank)

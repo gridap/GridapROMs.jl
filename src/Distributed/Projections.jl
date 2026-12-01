@@ -193,6 +193,7 @@ function RBSteady.Projection(red::TTSVDReduction,s::DistributedSnapshots,args...
   GenericProjection(Ur,get_dof_map(s))
 end
 
+# for now, no spatial TTSVD for distributed snapshots
 function RBSteady.Projection(red::SequentialReduction,s::DistributedTransientSnapshots,args...)
   red_style = ReductionStyle(red)
   Ur,Sr,Vr = tpod(red_style[1],s,args...)
