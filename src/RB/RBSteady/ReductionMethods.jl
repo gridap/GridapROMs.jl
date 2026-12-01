@@ -488,6 +488,7 @@ function HyperReduction(reduction::LocalReduction;kwargs...)
   LocalHyperReduction(red_style;ncentroids=num_centroids(reduction),kwargs...)
 end
 
+ReductionStyle(r::HyperReduction) = ReductionStyle(get_reduction(r))
 ParamDataStructures.num_params(r::HyperReduction) = num_params(get_reduction(r))
 
 """

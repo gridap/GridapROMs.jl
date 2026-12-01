@@ -799,11 +799,9 @@ function RBSteady._convert_to_block(op::ParamOperator,V::DistributedMultiFieldFE
   typeof(op)(feopb)
 end
 
-function RBSteady._setup(U::DistributedMultiFieldRBSpace,u0::PVector)
-  u0 = change_ghost(u0,get_free_dof_ids(U))
-  offsets = RBTransient._get_offsets(U)
-  map(1:num_fields(U)) do i
-    get_param_entry(u0,offsets[i])
+function RBTransient._initial_free_values(uh0::GridapDistributed.DistributedMultiFieldFEFunction)
+  map(1:num_fields(uh0)) do i
+    get_free_dof_values(uh0[i])
   end |> mortar
 end
 

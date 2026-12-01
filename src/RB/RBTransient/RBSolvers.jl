@@ -102,7 +102,6 @@ function RBSteady.global_solve(
   trial = get_trial(op)
   us0′ = ()
   for u0 in us0
-    u0 = _setup(trial,u0)
     û0 = space_project(trial,u0)
     us0′ = (us0′...,RBParamVector(û0,u0))
   end
@@ -121,7 +120,7 @@ function RBSteady.global_solve(
   )
 
   params = get_params(r)
-  us0 = map(uh0 -> get_free_dof_values(uh0(params)),uhs0)
+  us0 = map(uh0 -> _initial_free_values(uh0(params)),uhs0)
   global_solve(solver,op,r,us0)
 end
 
@@ -154,15 +153,12 @@ get_time_order(::ThetaMethod) = 1
 get_time_order(::GeneralizedAlpha1) = 1
 get_time_order(::GeneralizedAlpha2) = 2
 
-function _setup(U,u0)
-  u0
-end
+_initial_free_values(uh0) = get_free_dof_values(uh0)
 
-function _setup(U::MultiFieldRBSpace,u0::ConsecutiveParamVector)
-  offsets = _get_offsets(U.space)
-  map(1:num_fields(U)) do i
-    get_param_entry(u0,offsets[i]+1:offsets[i+1])
-  end |> mortar
+function _initial_free_values(uh0::MultiFieldParamFEFunction)
+  U = get_fe_space(uh0)
+  fv = get_free_dof_values(uh0)
+  map(i -> restrict_to_field(U,fv,i),1:num_fields(U)) |> mortar
 end
 
 function _get_offsets(U::MultiFieldFESpace)

@@ -799,6 +799,10 @@ function set_params(red::SupremizerReduction;kwargs...)
   SupremizerReduction(set_params(red.reduction;kwargs...),red.coupling,red.supr_tol)
 end
 
+function set_params(red::PetrovGalerkinReduction;kwargs...)
+  PetrovGalerkinReduction(set_params(red.reduction;kwargs...),red.strategy)
+end
+
 function set_params(red::TrivialHyperReduction;nparams::Int)
   nparams == 1 && return red
   @notimplemented "Cannot set parameters for TrivialHyperReduction"

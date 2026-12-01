@@ -152,12 +152,12 @@ end
 This function sequentially multiplies the results of several (sequential as well)
 calls to `contraction`
 """
-function sequential_product(::AbstractArray...)
-  @abstractmethod
-end
+sequential_product(::AbstractArray...) = @abstractmethod
+sequential_product!(cache::AbstractArray,::AbstractArray...) = @abstractmethod
 
-function sequential_product!(::AbstractArray...)
-  @abstractmethod
+function sequential_product!(cache::AbstractArray,factor::AbstractArray)
+  copyto!(cache,factor)
+  cache
 end
 
 Base.@propagate_inbounds function sequential_product(

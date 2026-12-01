@@ -47,7 +47,7 @@ end
 
 function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,test)
   _basis = projection(get_reduction(red),s)
-  basis = _add_time_basis(_basis;ntimes=num_times(test))
+  basis = _add_time_basis(ReductionStyle(get_reduction(red)),_basis;ntimes=num_times(test))
   proj_basis = project(test,basis)
   interp = Interpolation(red,basis,trian,test)
   return HRProjection(red,proj_basis,interp)
@@ -55,7 +55,7 @@ end
 
 function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,trial,test)
   _basis = projection(get_reduction(red),s)
-  basis = _add_time_basis(_basis;ntimes=num_times(test))
+  basis = _add_time_basis(ReductionStyle(get_reduction(red)),_basis;ntimes=num_times(test))
   proj_basis = project(test,basis,trial,get_time_combination(red))
   interp = Interpolation(red,basis,trian,trial,test)
   return HRProjection(red,proj_basis,interp)
@@ -409,13 +409,13 @@ function _time_combination!(usx,op::ODEParamOperator{LinearParamODE},c::TimeMarc
   ParamODEs.lin_time_combination!(usx,c,u,us0)
 end
 
-function _add_time_basis(a::Projection;ntimes::Int)
+function _add_time_basis(::ReductionStyle,a::Projection;ntimes::Int)
   T = projection_eltype(a)
   bt = ones(T,ntimes,1)
   TransientProjection(a,bt)
 end
 
-function _add_time_basis(a::TTSVDProjection;ntimes::Int)
+function _add_time_basis(::TTSVDRanks,a::Projection;ntimes::Int)
   T = projection_eltype(a)
   n = num_reduced_dofs(a)
   ct = zeros(T,n,ntimes,n)
@@ -425,7 +425,11 @@ function _add_time_basis(a::TTSVDProjection;ntimes::Int)
   TransientProjection(a,ct)
 end
 
-function _add_time_basis(a::BlockProjection;kwargs...)
-  array = map(x -> _add_time_basis(x;kwargs...),a.array)
-  BlockProjection(array)
+for T in (:ReductionStyle,:TTSVDRanks)
+  @eval begin
+    function _add_time_basis(style::$T,a::BlockProjection;kwargs...)
+      array = map(x -> _add_time_basis(style,x;kwargs...),a.array)
+      BlockProjection(array)
+    end
+  end
 end

@@ -518,6 +518,10 @@ function RBSteady.set_params(red::SequentialReduction;kwargs...)
   SequentialReduction(RBSteady.set_params(red.reduction;kwargs...))
 end
 
+function RBSteady.set_params(red::TransientPetrovGalerkinReduction;kwargs...)
+  TransientPetrovGalerkinReduction(RBSteady.set_params(red.reduction;kwargs...),red.strategy)
+end
+
 function RBSteady.set_params(red::TransientDEIMHyperReduction;kwargs...)
   TransientDEIMHyperReduction(RBSteady.set_params(red.reduction;kwargs...),red.combination)
 end
