@@ -51,6 +51,13 @@ InterpolationStyle(::Type{T}) where T = @abstractmethod
 InterpolationStyle(::Type{<:KroneckerProjection}) = KroneckerStyle()
 InterpolationStyle(::Type{<:SequentialProjection}) = SequentialStyle()
 
+# empty interpolation 
+
+get_indices_time(a::EmptyInterpolation) = Int[]
+get_itimes(a::EmptyInterpolation,ids::AbstractVector) = Int[]
+get_locations(a::EmptyInterpolation,ids::Range2D) = range_2d(ids.axis1,Int[])
+get_interpolation_style(a::EmptyInterpolation) = KroneckerStyle()
+
 """
     struct TransientInterpolation{A,B,C} <: Interpolation
       style::A
@@ -185,6 +192,15 @@ end
 
 function RBSteady.get_at_domain(s::TransientSnapshots,i::GreedyInterpolation)
   dofs = get_interpolation_dofs(i)
+  data = reshape(get_all_data(s),:,num_params(s)*num_times(s))
+  datav = view(data,dofs,:)
+  ConsecutiveParamArray(datav)
+end
+
+function RBSteady.get_at_domain(s::TransientSparseSnapshots,i::GreedyInterpolation)
+  rows,cols = get_interpolation_dofs(i)
+  dof_map = get_dof_map(s)
+  dofs = sparsify_split_indices(rows,cols,dof_map)
   data = reshape(get_all_data(s),:,num_params(s)*num_times(s))
   datav = view(data,dofs,:)
   ConsecutiveParamArray(datav)

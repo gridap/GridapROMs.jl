@@ -985,6 +985,16 @@ function _combination!(
   _combination!(uθ,c,u,us0)
 end
 
+function _zero_combination!(
+  usx::ConsecutiveParamVector,
+  c::MarchingStrategy,
+  us0::Tuple
+  )
+
+  u0 = fill!(similar(usx),zero(eltype(usx)))
+  _lin_combination!(usx,c,u0,us0)
+end
+
 function _lin_combination!(
   ux::BlockParamVector,
   c::MarchingStrategy,

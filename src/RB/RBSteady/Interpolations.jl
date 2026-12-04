@@ -29,7 +29,7 @@ interpolation_style(::DEIMHyperReduction) = DEIMInterpolation
 interpolation_style(::SOPTHyperReduction) = SOPTInterpolation
 interpolation_style(::RBFHyperReduction) = RBFInterpolation
 
-# Empty interpolation
+# empty interpolation
 
 """
     struct EmptyInterpolation <: Interpolation end
@@ -39,6 +39,10 @@ Interpolation of trivial hyper-reductions, which do not interpolate
 struct EmptyInterpolation <: Interpolation end
 
 EmptyInterpolation(args...) = EmptyInterpolation()
+
+get_integration_cells(a::EmptyInterpolation) = Int32[]
+get_cell_idofs(a::EmptyInterpolation) = empty_table(Int,Int32,0)
+get_interpolation_dofs(a::EmptyInterpolation) = Int64[]
 
 # EIM interpolation
 

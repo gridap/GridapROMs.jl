@@ -46,6 +46,36 @@ function RBSteady.allocate_dcontribution(
   DiagnosticsContribution(fecache,coeff,hypred)
 end
 
+function RBSteady.allocate_dcontribution(
+  a::SteadyAffineContribution,
+  r::TransientRealisation
+  )
+
+  fecache = _allocate_coefficient(a,r)
+  coeff = _allocate_coefficient(a,r)
+  hypred = contribution(get_domains(a)) do trian
+    _allocate_hyper_reduction(a[trian],r)
+  end
+  DiagnosticsContribution(fecache,coeff,hypred)
+end
+
+function RBSteady.allocate_dcontribution(
+  a::ContributionTuple{<:SteadyAffineContribution},
+  r::AbstractRealisation
+  )
+
+  fecache = map(ai -> _allocate_coefficient(ai,r),a)
+  coeff = map(ai -> _allocate_coefficient(ai,r),a)
+  hypred = ()
+  for ai in a 
+    hypredi = contribution(get_domains(ai)) do trian
+      _allocate_hyper_reduction(ai[trian],r)
+    end
+    hypred = (hypred...,hypredi)
+  end
+  DiagnosticsContribution(fecache,coeff,hypred)
+end
+
 function RBSteady.allocate_diagnostic_jacobian(nlop::SpaceTimeParamOperator,u)
   RBSteady.allocate_diagnostic_jacobian(nlop.op,nlop.r,nlop.usx,nlop.paramcache)
 end
@@ -396,7 +426,7 @@ function RBSteady.hr_error_res(test,res::TransientSnapshots,a,fecache,hypred)
   compute_relative_error(b̂,hrb̂)
 end
 
-function RBSteady.hr_error_jac(trial,test,jac::TransientSnapshots,a,fecache,hypred)
+function RBSteady.hr_error_jac(trial,test,jac::TransientSnapshots,a::HRProjection{<:TransientHyperReduction},fecache,hypred)
   RBSteady.check_interpolation(jac,a,fecache)
   μ = get_realisation(jac)
   red = get_style(a)
@@ -405,6 +435,43 @@ function RBSteady.hr_error_jac(trial,test,jac::TransientSnapshots,a,fecache,hypr
   Â = reshape(Â,:,num_params(μ))
   hrÂ = reshape(get_all_data(hypred),:,num_params(μ))
   compute_relative_error(Â,hrÂ)
+end
+
+function RBSteady.hr_error_jac(trial,test,jac::TransientSnapshots,a::HRProjection,fecache,hypred)
+  RBSteady.check_interpolation(jac,a,fecache)
+  μ = get_realisation(jac)
+  Â = get_basis(galerkin_projection(test,jac,trial))
+  Â = reshape(Â,:,length(μ))
+  hrÂ = reshape(get_all_data(hypred),:,length(μ))
+  compute_relative_error(Â,hrÂ)
+end
+
+function RBSteady.hr_error_res(
+  op::TransientROMOperator,
+  usx,
+  r::AbstractRealisation,
+  res::ArrayContribution
+  )
+
+  test = get_test(op)
+  rhs = get_rhs(op)
+
+  paramcache = allocate_paramcache(op,r;evaluated=true)
+  red_res = RBSteady.allocate_diagnostic_residual(op,r,usx,paramcache)
+  RBSteady.diagnostic_residual!(red_res,op,r,usx,paramcache)
+
+  err = ()
+  for (res_t,a_t,fecache_t,hypred_t) in zip(
+    get_contributions(res),
+    get_contributions(rhs),
+    get_contributions(red_res.fecache),
+    get_contributions(red_res.hypred)
+    )
+
+    err = (err...,RBSteady.hr_error_res(test,res_t,a_t,fecache_t,hypred_t))
+  end
+  
+  return err
 end
 
 function RBSteady.hr_error_res(
@@ -416,30 +483,45 @@ function RBSteady.hr_error_res(
   us0::Tuple{Vararg{AbstractVector}}
   ) where O
 
-  test = get_test(op)
-  rhs = get_rhs(op)
-
   ParamODEs.to_stencil!(r,c)
-  paramcache = allocate_paramcache(op,r;evaluated=true)
-  usx = if O == LinearParamODE
-    zero_time_combination(c,u,us0)
-  else
-    time_combination(c,u,us0)
-  end
-  red_res = RBSteady.allocate_diagnostic_residual(op,r,usx,paramcache)
-  RBSteady.diagnostic_residual!(red_res,op,r,usx,paramcache)
+  usx = allocate_time_combination(u,us0)
+  _time_combination!(usx,op,c,u,us0)
+  err = RBSteady.hr_error_res(op,usx,r,res)
   ParamODEs.from_stencil!(r,c)
 
-  err = ()
-  for (res_t,a_t,fecache_t,hypred_t) in zip(
-    get_contributions(res),
-    get_contributions(rhs),
-    get_contributions(red_res.fecache),
-    get_contributions(red_res.hypred)
-    )
+  return err
+end
 
-    err = (err...,RBSteady.hr_error_res(test,res_t,a_t,fecache_t,hypred_t))
-  end 
+function RBSteady.hr_error_jac(
+  op::TransientROMOperator,
+  usx,
+  r::AbstractRealisation,
+  jac::ContributionTuple
+  )
+
+  test  = get_test(op)
+  trial = get_trial(op)
+  lhs = get_lhs(op)
+
+  ws = ntuple(_ -> 1,Val{get_order(op)+1}())
+  paramcache = allocate_paramcache(op,r;evaluated=true)
+  red_jac = RBSteady.allocate_diagnostic_jacobian(op,r,usx,paramcache)
+  RBSteady.diagnostic_jacobian!(red_jac,op,r,usx,ws,paramcache)
+
+  err = ()
+  for (jaci,lhsi,fecachei,hypredi) in zip(jac,lhs,red_jac.fecache,red_jac.hypred)
+    erri = ()
+    for (jaci_t,ai_t,fecachei_t,hypredi_t) in zip(
+      get_contributions(jaci),
+      get_contributions(lhsi),
+      get_contributions(fecachei),
+      get_contributions(hypredi)
+      )
+
+      erri = (erri...,RBSteady.hr_error_jac(trial,test,jaci_t,ai_t,fecachei_t,hypredi_t))
+    end
+    err = (err...,erri)
+  end
   
   return err
 end
@@ -453,37 +535,12 @@ function RBSteady.hr_error_jac(
   us0::Tuple{Vararg{AbstractVector}}
   ) where O
 
-  test  = get_test(op)
-  trial = get_trial(op)
-  lhs = get_lhs(op)
-
-  ws = ntuple(_ -> 1,Val{get_order(op)+1}())
   ParamODEs.to_stencil!(r,c)
-  paramcache = allocate_paramcache(op,r;evaluated=true)
-  usx = if O == LinearParamODE
-    zero_time_combination(c,u,us0)
-  else
-    time_combination(c,u,us0)
-  end
-  red_jac = RBSteady.allocate_diagnostic_jacobian(op,r,usx,paramcache)
-  RBSteady.diagnostic_jacobian!(red_jac,op,r,usx,ws,paramcache)
+  usx = allocate_time_combination(u,us0)
+  _time_combination!(usx,op,c,u,us0)
+  err = RBSteady.hr_error_jac(op,usx,r,jac)
   ParamODEs.from_stencil!(r,c)
 
-  err = ()
-  for (jaci,lhsi,fecachei,hypredi) in zip(jac,lhs,red_jac.fecache,red_jac.hypred)
-    erri = ()
-    for (jaci_t,ai_t,fecachei_t,hypredi_t) in zip(
-      get_contributions(jaci),
-      get_contributions(lhsi),
-      get_contributions(fecachei),
-      get_contributions(hypredi)
-      )
-      
-      erri = (erri...,RBSteady.hr_error_jac(trial,test,jaci_t,ai_t,fecachei_t,hypredi_t))
-    end 
-    err = (err...,erri)
-  end
-  
   return err
 end
 
@@ -495,6 +552,36 @@ function RBSteady.hr_error(::GlobalCompression,solver::RBSolver,op::TransientROM
   err_res = RBSteady.hr_error_res(c,op,res,μ,u,us0)
   err_jac = RBSteady.hr_error_jac(c,op,jac,μ,u,us0)
   return err_res,err_jac
+end
+
+function RBSteady.hr_error(
+  solver::RBSolver,
+  op::TransientRBOperator{<:LinearNonlinearParamODE,A,<:Bundle},
+  res,
+  jac,
+  s
+  ) where A
+
+  c = TimeCombination(solver)
+  r = get_realisation(s)
+  u = get_param_data(s)
+  us0 = get_initial_param_data(s)
+
+  op_lin = get_linear_part(op)
+  op_nlin = get_nonlinear_part(op)
+  res_lin,res_nlin = res
+  jac_lin,jac_nlin = jac
+
+  ParamODEs.to_stencil!(r,c)
+  usx = allocate_time_combination(u,us0)
+  time_combination!(usx,c,u,us0)
+  err_res_lin = RBSteady.hr_error_res(op_lin,usx,r,res_lin)
+  err_res_nlin = RBSteady.hr_error_res(op_nlin,usx,r,res_nlin)
+  err_jac_lin = RBSteady.hr_error_jac(op_lin,usx,r,jac_lin)
+  err_jac_nlin = RBSteady.hr_error_jac(op_nlin,usx,r,jac_nlin)
+  ParamODEs.from_stencil!(r,c)
+
+  return (err_res_lin,err_res_nlin),(err_jac_lin,err_jac_nlin)
 end
 
 # utils
@@ -614,4 +701,37 @@ end
 
 function RBSteady.set_params(red::NTuple{N,Reduction};kwargs...) where N
   map(r->RBSteady.set_params(r;kwargs...),red)
+end
+
+for (f,_f) in zip(
+  (:allocate_coefficient,:allocate_hyper_reduction),
+  (:_allocate_coefficient,:_allocate_hyper_reduction)
+  )
+  @eval $_f(a::HRProjection,r::AbstractRealisation) = parameterise(RBSteady.$f(a),param_length(r))
+end
+
+function _allocate_coefficient(a::BlockHRProjection)
+  map(_allocate_coefficient,a.array)
+end
+
+function _allocate_coefficient(a::BlockHRProjection,r::AbstractRealisation)
+  map(b -> _allocate_coefficient(b,r),a.array)
+end
+
+function _allocate_coefficient(a::AffineContribution,args...)
+  contribution(get_domains(a)) do trian
+    _allocate_coefficient(a[trian],args...)
+  end
+end
+
+function _allocate_coefficient(a::AffineContributionTuple,args...)
+  map(ai -> _allocate_coefficient(ai,args...),a)
+end
+
+function _allocate_hyper_reduction(a::AffineContribution,args...)
+  _allocate_hyper_reduction(first(get_contributions(a)),args...)
+end
+
+function _allocate_hyper_reduction(a::BlockHRProjection)
+  map(_allocate_hyper_reduction,a.array) |> mortar
 end
