@@ -172,8 +172,6 @@ function RBSteady.diagnostic_residual!(
   assem = get_param_assembler(op,r)
 
   for strian in get_domains(rhs)
-    red = get_style(rhs[strian])
-    c = get_time_combination(red)
     vecdata = collect_cell_vector_for_trian(test,dc,strian)
     assemble_vector_add!(b.fecache[strian],assem,vecdata)
     galerkin_projection!(b.coeff[strian],test,b.fecache[strian])
@@ -202,6 +200,35 @@ function RBSteady.diagnostic_residual!(
   ) where {O,A}
 
   RBSteady.diagnostic_interpolate!(b,op.rhs,r)
+end
+
+function RBSteady.diagnostic_residual!(
+  b::DiagnosticsContribution,
+  op::TransientRBOperator{O,A,<:SteadyAffineContribution},
+  r::TransientRealisation,
+  us::Tuple{Vararg{AbstractVector}},
+  paramcache
+  ) where {O,A}
+
+  uh = ODEs._make_uh_from_us(op,us,paramcache.trial)
+
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  trian_res = get_domains_res(op)
+  μ,t = get_params(r),get_times(r)
+  rhs = get_rhs(op)
+  res = get_res(op)
+  dc = res(μ,t,uh,v)
+
+  for strian in trian_res
+    b_strian = b.fecache[strian]
+    rhs_strian = get_interpolation(rhs[strian])
+    vecdata = collect_cell_hr_vector(test,dc,strian,rhs_strian)
+    assemble_hr_array_add!(b_strian,vecdata...)
+  end
+
+  RBSteady.diagnostic_interpolate!(b,rhs)
 end
 
 function RBSteady.diagnostic_jacobian!(
@@ -296,7 +323,7 @@ end
 
 function RBSteady.diagnostic_jacobian!(
   A::DiagnosticsContribution,
-  op::TransientRBOperator{O,<:TransientAffineHRContributionTuple,B},
+  op::TransientRBOperator{O,<:TransientAffineContributionTuple,B},
   r::TransientRealisation,
   us::Tuple{Vararg{AbstractVector}},
   ws::Tuple{Vararg{Real}},
@@ -316,6 +343,46 @@ function RBSteady.diagnostic_jacobian!(
   ) where {O,B}
 
   RBSteady.diagnostic_interpolate!(A,op.lhs,r)
+end
+
+function RBSteady.diagnostic_jacobian!(
+  A::DiagnosticsContribution,
+  op::TransientRBOperator{O,<:ContributionTuple{<:SteadyAffineContribution},B},
+  r::TransientRealisation,
+  us::Tuple{Vararg{AbstractVector}},
+  ws::Tuple{Vararg{Real}},
+  paramcache
+  ) where {O,B}
+
+  uh = ODEs._make_uh_from_us(op,us,paramcache.trial)
+
+  trial = get_trial(op)
+  du = get_trial_fe_basis(trial)
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  trian_jacs = get_domains_jac(op)
+  μ,t = get_params(r),get_times(r)
+  lhss = get_lhs(op)
+  jacs = get_jacs(op)
+
+  for k in 1:get_order(op)+1
+    Ak = A.fecache[k]
+    lhs = lhss[k]
+    jac = jacs[k]
+    w = ws[k]
+    iszero(w) && continue
+    dc = w * jac(μ,t,uh,du,v)
+    trian_jac = trian_jacs[k]
+    for strian in trian_jac
+      A_strian = Ak[strian]
+      lhs_strian = get_interpolation(lhs[strian])
+      matdata = collect_cell_hr_matrix(trial,test,dc,strian,lhs_strian)
+      assemble_hr_array_add!(A_strian,matdata...)
+    end
+  end
+
+  RBSteady.diagnostic_interpolate!(A,lhss)
 end
 
 function RBSteady.hr_diagnostics(c::AffineContributionTuple)
@@ -431,6 +498,13 @@ function RBSteady.hr_error(::GlobalCompression,solver::RBSolver,op::TransientROM
 end
 
 # utils
+
+function RBSteady.check_interpolation(snaps,interp::TransientInterpolation,fecache)
+  msg = "fecache mismatch at interpolation points"
+  sdofs = get_at_domain(snaps,interp)
+  @check isapprox(get_all_data(fecache),get_all_data(sdofs);rtol=1e-8) msg
+  return true
+end
 
 function RBSteady.residual_contribution(solver::RBSolver,op::ODEParamOperator,s::AbstractSnapshots)
   c = TimeCombination(solver)

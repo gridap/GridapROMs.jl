@@ -3,16 +3,16 @@
 
 Time steps selected by the (space-time) hyper-reduction `a`
 """
-get_indices_time(a::Interpolation) = Int[]
-get_itimes(a::Interpolation,ids::AbstractVector) = Int[]
-get_locations(a::Interpolation,ids::Range2D) = range_2d(ids.axis1,Int[])
+get_indices_time(a::Interpolation) = @notimplemented
+get_itimes(a::Interpolation,ids::AbstractVector) = @notimplemented
+get_locations(a::Interpolation,ids::Range2D) = @notimplemented
 """
     get_interpolation_style(a::Interpolation) -> InterpolationStyle
 
 Whether `a` interpolates in space and time separately or jointly
 """
-get_interpolation_style(a::Interpolation) = KroneckerStyle()
-get_itimes(a::Interpolation,ids::Range1D) = error("should not be here")
+get_interpolation_style(a::Interpolation) = @notimplemented
+get_itimes(a::Interpolation,ids::Range1D) = @check false "should not be here; need a Range2D"
 get_locations(a::Interpolation,ids::Range1D) = get_locations(a,ids.parent)
 
 RBSteady.interpolation_style(red::TransientDEIMHyperReduction) = DEIMInterpolation
@@ -181,6 +181,13 @@ function RBSteady.get_at_domain(s::TransientSnapshots,i::Interpolation)
   else
     get_at_seq_domain(s,dofs,indices_time)
   end
+end
+
+function RBSteady.get_at_domain(s::TransientSnapshots,i::GreedyInterpolation)
+  dofs = get_interpolation_dofs(i)
+  data = reshape(get_all_data(s),:,num_params(s)*num_times(s))
+  datav = view(data,dofs,:)
+  ConsecutiveParamArray(datav)
 end
 
 function get_at_kron_domain(

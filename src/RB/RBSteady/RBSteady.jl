@@ -226,6 +226,7 @@ export GreedyInterpolation
 export RBFInterpolation
 export BlockInterpolation
 export interpolation_style
+export get_at_domain
 include("Interpolations.jl")
 
 export HRProjection
@@ -235,6 +236,7 @@ export BlockHRProjection
 export GenericHRProjection
 export EmptyReducedProjection
 export AffineContribution
+export SteadyAffineContribution
 export get_style
 export get_interpolation
 export reduced_jacobian
@@ -275,8 +277,6 @@ export reduced_operator
 export change_operator
 include("RBOperators.jl")
 
-export RBPerformanceTracker
-export OfflineCostTracker
 export rom_performance
 export rom_diagnostics
 export RBDiagnostics

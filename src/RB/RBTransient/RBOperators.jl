@@ -235,7 +235,7 @@ end
 
 function Algebra.jacobian!(
   A::HRParamArray,
-  op::TransientRBOperator{O,<:TransientAffineHRContributionTuple,B},
+  op::TransientRBOperator{O,<:TransientAffineContributionTuple,B},
   r::TransientRealisation,
   us::Tuple{Vararg{AbstractVector}},
   ws::Tuple{Vararg{Real}},

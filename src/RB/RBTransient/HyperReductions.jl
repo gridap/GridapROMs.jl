@@ -97,14 +97,20 @@ function FESpaces.interpolate!(
 end
 
 const TransientNoHRContribution = AffineContribution{<:TransientNoHRProjection}
-"""
-    const TransientAffineHRContribution = AffineContribution{<:TransientAffineHRProjection}
-"""
 const TransientAffineHRContribution = AffineContribution{<:TransientAffineHRProjection}
 const TransientDEIMContribution = AffineContribution{<:TransientDEIMProjection}
 const TransientSOPTContribution = AffineContribution{<:TransientSOPTProjection}
 const TransientRBFContribution = AffineContribution{<:TransientRBFProjection}
 const TimeAffineHRContribution = AffineContribution{<:TimeAffineHRProjection}
+
+const TransientAffineContribution = Union{
+  TransientNoHRContribution,
+  TransientAffineHRContribution,
+  TransientDEIMContribution,
+  TransientSOPTContribution,
+  TransientRBFContribution,
+  TimeAffineHRContribution
+}
 
 """
     const AffineContributionTuple = ContributionTuple{<:AffineContribution,T} where T
@@ -115,10 +121,7 @@ order in unsteady settings.
 """
 const AffineContributionTuple = ContributionTuple{<:AffineContribution,T} where T
 const TransientNoHRContributionTuple = ContributionTuple{<:TransientNoHRContribution,T} where T
-"""
-    const TransientAffineHRContributionTuple = ContributionTuple{<:TransientAffineHRContribution,T} where T
-"""
-const TransientAffineHRContributionTuple = ContributionTuple{<:TransientAffineHRContribution,T} where T
+const TransientAffineContributionTuple = ContributionTuple{<:TransientAffineHRContribution,T} where T
 const TransientDEIMContributionTuple = ContributionTuple{<:TransientDEIMContribution,T} where T
 const TransientSOPTContributionTuple = ContributionTuple{<:TransientSOPTContribution,T} where T
 const TransientRBFContributionTuple = ContributionTuple{<:TransientRBFContribution,T} where T

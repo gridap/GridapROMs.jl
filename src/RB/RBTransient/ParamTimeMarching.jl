@@ -21,7 +21,6 @@ function Algebra.solve(
   trial = get_trial(op)
   us0′ = ()
   for u0 in us0
-    u0 = _setup(trial,u0)
     û0 = project(trial,u0)
     us0′ = (us0′...,RBParamVector(û0,u0))
   end

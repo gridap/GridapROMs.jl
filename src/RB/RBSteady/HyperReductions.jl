@@ -312,6 +312,14 @@ const SOPTContribution = AffineContribution{<:SOPTProjection}
 """
 const RBFContribution = AffineContribution{<:RBFProjection}
 
+const SteadyAffineContribution = Union{
+  NoHRContribution,
+  AffineHRContribution,
+  DEIMContribution,
+  SOPTContribution,
+  RBFContribution
+}
+
 function allocate_coefficient(a::AffineContribution,args...)
   contribution(get_domains(a)) do trian
     allocate_coefficient(a[trian],args...)

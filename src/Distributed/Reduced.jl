@@ -463,7 +463,7 @@ for f in (:get_at_kron_domain,:get_at_seq_domain)
       rows,cols = rowscols
       dof_map = get_dof_map(s)
       inds = sparsify_split_indices(rows,cols,dof_map)
-      RBTransient.$f(s,inds,indices_time)
+      $f(s,inds,indices_time)
     end
   end
 end

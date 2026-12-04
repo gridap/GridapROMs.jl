@@ -113,20 +113,23 @@ include("Projections.jl")
 
 include("RBSpaces.jl")
 
-export TransientInterpolation
 export InterpolationStyle
 export KroneckerStyle
 export SequentialStyle
+export TransientInterpolation
+export TransientRBFInterpolation
 export get_interpolation_style
 export get_indices_time
-export TransientRBFInterpolation
+export get_at_kron_domain
+export get_at_seq_domain
 include("Interpolations.jl")
 
-export TransientAffineHRContribution
-export TransientAffineHRContributionTuple
+export TransientAffineContribution
+export TransientAffineContributionTuple
 export TimeAffineHRProjection
 export TimeAffineHRContribution
 export TimeAffineHRContributionTuple
+export TransientAffineContribution
 export get_common_time_domain
 include("HyperReductions.jl")
 

@@ -16,9 +16,9 @@ function Interpolation(red::HyperReduction,a::Projection,args...)
   f(red,a,args...)
 end
 
-get_integration_cells(a::Interpolation) = Int32[]
-get_cell_idofs(a::Interpolation) = empty_table(Int,Int32,0)
-get_interpolation_dofs(a::Interpolation) = Int64[]
+get_integration_cells(a::Interpolation) = @abstractmethod
+get_cell_idofs(a::Interpolation) = @abstractmethod
+get_interpolation_dofs(a::Interpolation) = @abstractmethod
 
 function FESpaces.interpolate!(cache::AbstractArray,a::Interpolation,x::Any)
   cache
@@ -283,10 +283,15 @@ Arrays.testitem(a::BlockInterpolation) = first(a.interp)
 Base.getindex(a::BlockInterpolation,i::Block) = getindex(a,i.n...)
 Base.setindex!(a::BlockInterpolation,v,i::Block) = setindex!(a,v,i.n...)
 
-function get_cell_idofs(a::BlockInterpolation)
-  map(get_cell_idofs,a.interp)
+for f in (:get_integration_cells,:get_cell_idofs,:get_interpolation_dofs)
+  @eval begin
+    function $f(a::BlockInterpolation)
+      map($f,a.interp)
+    end
+  end
 end
 
-function get_integration_cells(a::BlockInterpolation)
-  map(get_integration_cells,a.interp)
+function get_at_domain(s::BlockSnapshots,i::BlockInterpolation)
+  @check size(s) == size(i)
+  mortar(map(get_at_domain,s.array,i.interp))
 end
