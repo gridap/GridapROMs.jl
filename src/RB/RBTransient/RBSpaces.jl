@@ -26,7 +26,7 @@ num_reduced_dofs_space(r::RBSpace) = num_reduced_dofs_space(get_reduced_subspace
 ParamDataStructures.num_times(r::RBSpace) = num_times(get_reduced_subspace(r))
 num_reduced_dofs_time(r::RBSpace) = num_reduced_dofs_time(get_reduced_subspace(r))
 
-for (f,f!) in zip((:space_project,:space_inv_project),(:project_space!,:inv_project_space!))
+for (f,f!) in zip((:project_space,:space_inv_project),(:project_space!,:inv_project_space!))
   @eval begin
     function $f(r::RBSpace,x::AbstractVector)
       $f(get_reduced_subspace(r),x)
@@ -38,7 +38,7 @@ for (f,f!) in zip((:space_project,:space_inv_project),(:project_space!,:inv_proj
   end
 end
 
-function space_project(r::RBSpace,a::RBParamVector)
+function project_space(r::RBSpace,a::RBParamVector)
   project_space!(a.data,r,a.fe_data)
   return a.data
 end

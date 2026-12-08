@@ -61,6 +61,16 @@ function RBSteady.HRProjection(red::TimeAffineHyperReduction,s,trian,trial,test)
   return HRProjection(red,proj_basis,interp)
 end
 
+function RBSteady.HRProjection(red::TimeMarchingTrivialHyperReduction,s,trian,test)
+  hr = HRProjection(red.reduction,s,trian,test)
+  HRProjection(red,get_basis(hr),get_interpolation(hr))
+end
+
+function RBSteady.HRProjection(red::TimeMarchingTrivialHyperReduction,s,trian,trial,test)
+  hr = HRProjection(red.reduction,s,trian,trial,test)
+  HRProjection(red,get_basis(hr),get_interpolation(hr))
+end
+
 const TransientNoHRProjection{A<:Projection} = HRProjection{<:TransientNoHyperReduction,A}
 const TransientAffineHRProjection{A<:Projection} = HRProjection{<:TransientAffineHyperReduction,A}
 const TransientDEIMProjection{A<:Projection} = HRProjection{<:TransientDEIMHyperReduction,A}

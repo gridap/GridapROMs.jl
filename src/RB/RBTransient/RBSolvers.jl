@@ -23,7 +23,7 @@ end
 
 function RBSteady.RBSolver(
   fesolver::GeneralizedAlpha2,
-  reduction::Reduction;
+  reduction::TransientReduction;
   nparams_res=20,
   nparams_jacs=ntuple(_ -> 20,get_time_order(fesolver)+1),
   verbose=true,
@@ -102,7 +102,7 @@ function RBSteady.global_solve(
   trial = get_trial(op)
   us0′ = ()
   for u0 in us0
-    û0 = space_project(trial,u0)
+    û0 = project_space(trial,u0)
     us0′ = (us0′...,RBParamVector(û0,u0))
   end
   if length(us0′) < get_order(op) + 1
@@ -120,7 +120,10 @@ function RBSteady.global_solve(
   )
 
   params = get_params(r)
-  us0 = map(uh0 -> _initial_free_values(uh0(params)),uhs0)
+  us0 = ()
+  for uh0 in uhs0
+    us0 = (us0...,_initial_free_values(uh0(params)))
+  end
   global_solve(solver,op,r,us0)
 end
 

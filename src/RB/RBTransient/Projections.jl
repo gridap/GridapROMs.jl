@@ -31,7 +31,7 @@ get_projection_space(a::TransientProjection) = a.projection_space
 Spatial basis of `a`
 """
 get_basis_space(a::Projection) = get_basis(a)
-get_basis_space(a::TransientProjection) = get_basis_space(get_projection_space(a))
+get_basis_space(a::TransientProjection) = get_basis(get_projection_space(a))
 
 """
     get_basis_time(a::Projection) -> AbstractArray
@@ -469,14 +469,24 @@ end
 
 # multifield interface
 
+function get_projection_space(a::BlockProjection)
+  array = map(get_projection_space,a.array)
+  return BlockProjection(array)
+end
+
+get_basis_space(a::BlockProjection) = get_basis(get_projection_space(a))
+get_basis_time(a::BlockProjection) = map(get_basis_time,a.array)
+
 function ParamDataStructures.num_times(a::BlockProjection)
-  nt = num_times(testitem(a))
+  nt = num_times(first(a))
   for i in eachindex(a.array)
     @check num_times(a.array[i]) == nt
   end
   return nt
 end
 
+num_fe_dofs_space(a::BlockProjection) = sum(num_fe_dofs_space,a.array)
+num_reduced_dofs_space(a::BlockProjection) = sum(num_reduced_dofs_space,a.array)
 num_reduced_dofs_time(a::BlockProjection) = sum(num_reduced_dofs_time,a.array)
 
 function RBSteady.enrich!(
@@ -559,100 +569,28 @@ end
 
 # space-only projections
 
-function space_project(a::Projection,x::AbstractArray,args...)
-  x̂ = allocate_in_space_domain(a,x)
-  project_space!(x̂,a,x,args...)
-  return x̂
+function project_space(a::Projection,x::AbstractArray,args...)
+  project(get_projection_space(a),x,args...)
 end
 
-function inv_space_project(a::Projection,x̂::AbstractArray)
-  x = allocate_in_space_range(a,x̂)
-  inv_project_space!(x,a,x̂)
-  return x
+function inv_project_space(a::Projection,x̂::AbstractArray)
+  inv_project(get_projection_space(a),x̂)
 end
 
 function project_space!(x̂::AbstractArray,a::Projection,x::AbstractArray)
-  basis = get_basis_space(a)
-  mul!(x̂,basis',x)
+  project!(x̂,get_projection_space(a),x)
 end
 
 function inv_project_space!(x::AbstractArray,a::Projection,x̂::AbstractArray)
-  basis = get_basis_space(a)
-  mul!(x,basis,x̂)
+  inv_project!(x,get_projection_space(a),x̂)
 end
 
-function allocate_in_space_domain(a::Projection,x::V) where V<:AbstractVector
-  x̂ = allocate_vector(V,reduced_dof_ids_space(a))
-  return x̂
+function allocate_in_domain_space(a::Projection,args...)
+  allocate_in_domain(get_projection_space(a),args...)
 end
 
-function allocate_in_space_range(a::Projection,x̂::V) where V<:AbstractVector
-  x = allocate_vector(V,fe_dof_ids_space(a))
-  return x
-end
-
-function allocate_in_space_domain(a::Projection,X::M) where M<:AbstractMatrix
-  X̂ = zeros(eltype(M),num_reduced_dofs_space(a),size(X,2))
-  return X̂
-end
-
-function allocate_in_space_range(a::Projection,X̂::M) where M<:AbstractMatrix
-  X = Matrix{eltype(M)}(undef,num_fe_dofs_space(a),size(X̂,2))
-  return X
-end
-
-function allocate_in_space_domain(a::Projection,x::V) where V<:AbstractParamVector
-  x̂ = allocate_vector(eltype(V),reduced_dof_ids_space(a))
-  return parameterise(x̂,param_length(x))
-end
-
-function allocate_in_space_range(a::Projection,x̂::V) where V<:AbstractParamVector
-  x = allocate_vector(eltype(V),fe_dof_ids_space(a))
-  return parameterise(x,param_length(x̂))
-end
-
-function num_fe_dofs_space(a::BlockProjection)
-  dofs = 0
-  for i in eachindex(a)
-    dofs += num_fe_dofs_space(a[i])
-  end
-  return dofs
-end
-
-function num_reduced_dofs_space(a::BlockProjection)
-  dofs = 0
-  for i in eachindex(a)
-    dofs += num_reduced_dofs_space(a[i])
-  end
-  return dofs
-end
-
-for f in (:allocate_in_space_domain,:allocate_in_space_range)
-  @eval begin
-    function $f(a::BlockProjection)
-      mortar(map($f,a.array))
-    end
-
-    function $f(a::BlockProjection,x::Union{BlockArray,BlockParamArray})
-      @check length(a) == blocklength(x)
-      mortar(map(i -> $f(a[Block(i)],blocks(x)[i]),eachindex(a)))
-    end
-  end
-end
-
-for f in (:project_space!,:inv_project_space!)
-  @eval begin
-    function $f(
-      y::Union{BlockArray,BlockParamArray},
-      a::BlockProjection,
-      x::Union{BlockArray,BlockParamArray}
-      )
-
-      for i in eachindex(a)
-        $f(blocks(y)[i],a[i],blocks(x)[i])
-      end
-    end
-  end
+function allocate_in_range_space(a::Projection,args...)
+  allocate_in_range(get_projection_space(a),args...)
 end
 
 # time derivatives

@@ -27,6 +27,21 @@ function Algebra.solve(
   solve(solver,op,r,us0′)
 end
 
+function Algebra.solve(
+  solver::ODESolver,
+  odeop::TransientROMOperator,
+  r::TransientRealisation,
+  uhs0::Tuple{Vararg{Function}}
+  )
+
+  params = get_params(r)
+  us0 = ()
+  for uh0 in uhs0
+    us0 = (us0...,_initial_free_values(uh0(params)))
+  end
+  solve(solver,odeop,r,us0)
+end
+
 function ODEs.ode_finish!(
   uf::RBParamVector,
   solver::ODESolver,

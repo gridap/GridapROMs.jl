@@ -152,12 +152,12 @@ function RBSteady.inv_project!(
   x
 end
 
-function RBTransient.allocate_in_space_domain(a::DistributedTransientProjection,x::PVector{<:V}) where V<:AbstractParamVector
+function RBTransient.allocate_in_domain_space(a::DistributedTransientProjection,x::PVector{<:V}) where V<:AbstractParamVector
   x̂ = allocate_vector(PVector{eltype(V)},RBTransient.num_reduced_dofs_space(a))
   return parameterise(x̂,param_length(x))
 end
 
-function RBTransient.allocate_in_space_range(a::DistributedTransientProjection,x̂::PVector{<:V}) where V<:AbstractParamVector
+function RBTransient.allocate_in_range_space(a::DistributedTransientProjection,x̂::PVector{<:V}) where V<:AbstractParamVector
   x = allocate_vector(PVector{eltype(V)},RBTransient.num_fe_dofs_space(a))
   return parameterise(x,param_length(x̂))
 end
@@ -235,7 +235,7 @@ function RBTransient.space_contractions(
   (reshape(p_space,1,1,1,size(p_space)...),)
 end
 
-for f in (:allocate_in_space_domain,:allocate_in_space_range)
+for f in (:allocate_in_domain_space,:allocate_in_range_space)
   @eval begin
     function RBTransient.$f(a::BlockProjection,x::BlockPVector)
       @check length(a) == blocklength(x)
