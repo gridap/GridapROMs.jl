@@ -130,6 +130,79 @@ function Algebra.jacobian!(
   interpolate!(A,lhss)
 end
 
+function Algebra.residual!(
+  b::HRParamArray,
+  op::TransientRBOperator{O,A,<:TransientNoHRContribution},
+  r::TransientRealisationAt,
+  us::Tuple{Vararg{AbstractVector}},
+  paramcache
+  ) where {O,A}
+
+  fill!(b,zero(eltype(b)))
+
+  uh = ODEs._make_uh_from_us(op,us,paramcache.trial)
+
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  μ,t = get_params(r),get_times(r)
+  rhs = get_rhs(op)
+  res = get_res(op)
+  dc = res(μ,t,uh,v)
+  assem = get_param_assembler(op,r)
+
+  for strian in get_domains(rhs)
+    vecdata = collect_cell_vector_for_trian(test,dc,strian)
+    assemble_vector_add!(b.fecache[strian],assem,vecdata)
+    galerkin_projection!(b.coeff[strian],test,b.fecache[strian])
+  end
+
+  interpolate!(b,rhs)
+end
+
+function Algebra.jacobian!(
+  A::HRParamArray,
+  op::TransientRBOperator{O,<:TransientNoHRContributionTuple,B},
+  r::TransientRealisationAt,
+  us::Tuple{Vararg{AbstractVector}},
+  ws::Tuple{Vararg{Real}},
+  paramcache
+  ) where {O,B}
+
+  fill!(A,zero(eltype(A)))
+
+  uh = ODEs._make_uh_from_us(op,us,paramcache.trial)
+
+  trial = get_trial(op)
+  du = get_trial_fe_basis(trial)
+  test = get_test(op)
+  v = get_fe_basis(test)
+
+  trian_jacs = get_domains_jac(op)
+  μ,t = get_params(r),get_times(r)
+  lhss = get_lhs(op)
+  jacs = get_jacs(op)
+  assem = get_param_assembler(op,r)
+
+  for k in 1:get_order(op)+1
+    Ak = A.fecache[k]
+    Ark = A.coeff[k]
+    lhs = lhss[k]
+    jac = jacs[k]
+    w = ws[k]
+    (iszero(w) || isnothing(jac)) && continue
+    dc = w * jac(μ,t,uh,du,v)
+    for strian in trian_jacs[k]
+      red = get_style(lhs[strian])
+      matdata = collect_cell_matrix_for_trian(trial,test,dc,strian)
+      assemble_matrix_add!(Ak[strian],assem,matdata)
+      galerkin_projection!(Ark[strian],test,Ak[strian],trial)
+    end
+  end
+
+  interpolate!(A,lhss)
+end
+
 function ParamODEs.collect_param_solutions(sol::ODEParamSolution{<:RBParamVector{T,<:ConsecutiveParamVector{T}}}) where T
   u0 = first(sol.us0)
   ncols = num_params(sol.r)*num_times(sol.r)

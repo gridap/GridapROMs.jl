@@ -408,10 +408,6 @@ end
 
 get_time_combination(r::TransientAffineHyperReduction) = r.combination
 
-struct TimeMarchingTrivialHyperReduction{R<:TransientTrivialHyperReduction} <: TrivialHyperReduction
-  reduction::R
-end
-
 """
     struct TransientDEIMHyperReduction{A,R<:Reduction{A,EuclideanNorm}} <: TransientHyperReduction{A}
 
@@ -536,8 +532,8 @@ end
 
 _steady_reduction(r::HyperReduction) = TimeMarchingReduction(get_reduction(r))
 _replace_reduction(r::HyperReduction,c::TimeCombination) = _replace_reduction(r)
-_replace_reduction(r::NoHyperReduction,c::TimeCombination) = TimeMarchingTrivialHyperReduction(TransientNoHyperReduction(c))
-_replace_reduction(r::AffineHyperReduction,c::TimeCombination) = TimeMarchingTrivialHyperReduction(TransientAffineHyperReduction(c))
+_replace_reduction(r::NoHyperReduction,c::TimeCombination) = TransientNoHyperReduction(c)
+_replace_reduction(r::AffineHyperReduction,c::TimeCombination) = TransientAffineHyperReduction(c)
 _replace_reduction(r::DEIMHyperReduction) = DEIMHyperReduction(_steady_reduction(r))
 _replace_reduction(r::SOPTHyperReduction) = SOPTHyperReduction(_steady_reduction(r))
 _replace_reduction(r::RBFHyperReduction) = RBFHyperReduction(_steady_reduction(r),r.strategy)
