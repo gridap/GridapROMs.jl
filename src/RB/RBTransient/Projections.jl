@@ -478,7 +478,7 @@ get_basis_space(a::BlockProjection) = get_basis(get_projection_space(a))
 get_basis_time(a::BlockProjection) = map(get_basis_time,a.array)
 
 function ParamDataStructures.num_times(a::BlockProjection)
-  nt = num_times(first(a))
+  nt = num_times(first(a.array))
   for i in eachindex(a.array)
     @check num_times(a.array[i]) == nt
   end

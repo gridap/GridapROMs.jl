@@ -344,15 +344,10 @@ Square root of `x`, or of its modulus when `x` is complex
 sqrtabs(x) = sqrt(x)
 sqrtabs(x::Complex) = sqrt(abs(x))
 
-normmul(v::AbstractVector,norm_matrix;w::AbstractVector=v) = w'*(norm_matrix*v)
-
-function normmul(A::AbstractMatrix,norm_matrix;W::AbstractMatrix=A)
+function normmul(A::T,norm_matrix;W::T=A) where T<:Union{AbstractVector,AbstractMatrix}
   @check size(A,2) == size(W,2)
-  s = zero(eltype(A))
-  @inbounds for (v,w) in zip(eachcol(A),eachcol(W))
-    s += normmul(v,norm_matrix;w=w)
-  end
-  return s / size(A,2)
+  A′ = norm_matrix * A
+  return dot(W,A′) / size(A,2)
 end
 
 """

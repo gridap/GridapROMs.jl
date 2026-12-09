@@ -67,7 +67,7 @@ function param_getindex(s::Snapshots{T,N},pindex::Integer) where {T,N}
   view(get_all_data(s),_ncolons(Val{N-1}())...,pindex)
 end
 
-function Base.reshape(s::Snapshots,dims::Dims)
+function Base.reshape(s::Snapshots,dims::Int64...)
   reshape(get_all_data(s),dims...)
 end
 
@@ -344,6 +344,10 @@ for S in (:SnapshotsMatrix,:AbstractMatrix), T in (:SnapshotsMatrix,:AbstractMat
     end
   end
 end
+
+Utils.induced_norm(a::Snapshots{T,1}) where T = induced_norm(get_all_data(a))
+Utils.induced_norm(a::Snapshots{T,2}) where T = induced_norm(get_all_data(a))
+Utils.induced_norm(a::Snapshots) = induced_norm(get_all_data(a))
 
 # utils
 
